@@ -72,7 +72,8 @@
     if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(start))||!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(end)))return null;
     const [sh,sm]=start.split(':').map(Number),[eh,em]=end.split(':').map(Number);
     let minutes=eh*60+em-(sh*60+sm);
-    if(minutes<=0)minutes+=1440;
+    if(minutes===0)return null;
+    if(minutes<0)minutes+=1440;
     return minutes/60;
   }
   return {analyze,collectSleep,sleepDuration,shiftDate};
