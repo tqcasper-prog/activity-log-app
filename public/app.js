@@ -158,7 +158,7 @@
       {name:'การฟื้นตัว',score:recoveryScore,detail:recoveryScore===null?'ยังไม่มีคะแนนประเมินตนเอง':'จากคุณภาพการนอน พลังงาน และความเครียด'},
       {name:'น้ำดื่ม',score:null,detail:'ยังไม่มีเป้าหมายน้ำเฉพาะบุคคล'}
     ];
-    const cx=160,cy=128,r=88;
+    const cx=250,cy=190,r=140;
     const point=(index,scale)=>{const angle=(-90+index*60)*Math.PI/180;return [cx+Math.cos(angle)*r*scale,cy+Math.sin(angle)*r*scale]};
     const poly=(scale)=>axes.map((_,i)=>point(i,scale).map(n=>n.toFixed(1)).join(',')).join(' ');
     const grid=[20,40,60,80,100].map(v=>'<polygon points="'+poly(v/100)+'" class="health-radar-grid"/>').join('');
@@ -167,10 +167,10 @@
     let plotted='';
     if(axes.every(a=>a.score!==null))plotted='<polygon points="'+valid.map(p=>p.map(n=>n.toFixed(1)).join(',')).join(' ')+'" class="health-radar-area"/>';
     else plotted=valid.map((p,i)=>{const next=(i+1)%6;if(!p||!valid[next])return '';return '<line x1="'+p[0].toFixed(1)+'" y1="'+p[1].toFixed(1)+'" x2="'+valid[next][0].toFixed(1)+'" y2="'+valid[next][1].toFixed(1)+'" class="health-radar-segment"/>'}).join('');
-    const dots=valid.map(p=>p?'<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="4" class="health-radar-dot"/>':'').join('');
+    const dots=valid.map(p=>p?'<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="7" class="health-radar-dot"/>':'').join('');
     const labels=axes.map((a,i)=>{const p=point(i,1.22);const anchor=p[0]<cx-12?'end':p[0]>cx+12?'start':'middle';return '<text x="'+p[0].toFixed(1)+'" y="'+(p[1]+4).toFixed(1)+'" text-anchor="'+anchor+'" class="health-radar-label">'+a.name+'</text>'}).join('');
     const list=axes.map(a=>'<div class="health-radar-item"><b>'+a.name+'</b><strong>'+(a.score===null?'—':Math.round(a.score)+'/100')+'</strong><small>'+a.detail+'</small><span class="health-status '+(a.score===null?'unknown':a.score>=80?'good':a.score>=60?'goal':'low')+'">'+(a.score===null?'ยังไม่มีเกณฑ์/ข้อมูล':a.score>=80?'ระดับเป้าหมาย':a.score>=60?'ควรติดตาม':'ควรปรับปรุง')+'</span></div>').join('');
-    return '<div class="health-radar-wrap"><svg class="health-radar-svg" viewBox="0 0 320 260" role="img" aria-label="กราฟเรดาร์ประเมินสุขภาพ 6 ด้าน">'+grid+spokes+plotted+dots+labels+'</svg><div class="health-radar-list">'+list+'</div></div><p class="health-chart-note">คะแนนเป็นดัชนีภาพรวมเพื่อช่วยติดตามพฤติกรรม ไม่ใช่คะแนนสุขภาพทางการแพทย์ แกนที่ไม่มีข้อมูลจะเว้นว่าง ไม่คิดเป็นศูนย์ และไม่เชื่อมปิดรูปหกเหลี่ยมเพื่อไม่ให้เข้าใจว่ามีผลประเมินแล้ว</p>';
+    return '<div class="health-radar-wrap"><svg class="health-radar-svg" viewBox="0 0 500 390" role="img" aria-label="กราฟเรดาร์ประเมินสุขภาพ 6 ด้าน">'+grid+spokes+plotted+dots+labels+'</svg><div class="health-radar-list">'+list+'</div></div><p class="health-chart-note">คะแนนเป็นดัชนีภาพรวมเพื่อช่วยติดตามพฤติกรรม ไม่ใช่คะแนนสุขภาพทางการแพทย์ แกนที่ไม่มีข้อมูลจะเว้นว่าง ไม่คิดเป็นศูนย์ และไม่เชื่อมปิดรูปหกเหลี่ยมเพื่อไม่ให้เข้าใจว่ามีผลประเมินแล้ว</p>';
   }
 
   function renderHealth() {
@@ -216,9 +216,10 @@
       '<div class="form-actions"><button class="primary-button" type="submit">บันทึกข้อมูลประจำวัน</button></div></form>';
     return '<div class="page-title"><div><p class="eyebrow">PERSONAL HEALTH CENTER</p><h1>สุขภาพของฉัน</h1><p class="muted">ภาพรวมจากข้อมูลที่คุณบันทึกจริง · วันที่ '+fmtDate(selectedDate)+'</p></div><div class="date-control"><input type="date" id="health-date" value="'+selectedDate+'"></div></div>'+
       '<div class="stats-grid health-stats">'+stat('การนอนเฉลี่ย 7 วัน',sleepText(h.sleep.average7),h.sleep.days7+' วันที่มีข้อมูล')+stat('พลังงานวันนี้',Math.round(h.nutrition.today.calories)+' kcal',h.nutrition.today.entries+' รายการอาหาร')+stat('การฝึก 7 วัน',h.activity.workoutSessions7+' ครั้ง',h.activity.strengthDays7+' วันที่มีการฝึก')+stat('น้ำหนักล่าสุด',m?.weight?m.weight+' kg':'ยังไม่มีข้อมูล',m?.date?'บันทึก '+fmtDate(m.date):'เพิ่มได้ในข้อมูลร่างกาย')+'</div>'+
+      card('กราฟเรดาร์ภาพรวม 6 ด้าน',healthRadarChart(h,latest),'health-radar-feature')+
       '<div class="content-grid health-main-grid"><div>'+card('โครงร่างร่างกาย 2D','<div class="body-view-switch"><button type="button" data-health-side="front" class="'+(healthBodySide==='front'?'active':'')+'">ด้านหน้า</button><button type="button" data-health-side="back" class="'+(healthBodySide==='back'?'active':'')+'">ด้านหลัง</button></div><div class="health-body-stage">'+healthBodySvg()+'</div><div class="body-area-legend"><span>เลือกตำแหน่งบนร่างกายเพื่อดูข้อมูลที่เกี่ยวข้อง</span><small>สีไฮไลต์แสดงตำแหน่งที่เลือก ไม่ใช่การวินิจฉัย</small></div>')+
       card('ระบบต่าง ๆ ของร่างกาย',systems.map(([title,value,sub,note])=>'<article class="health-system-card"><div><b>'+title+'</b><strong>'+value+'</strong><small>'+sub+'</small><p>'+note+'</p></div></article>').join(''))+'</div><div>'+card('ข้อมูลของ: '+areaLabel,areaContent+'<p class="health-disclaimer">ข้อมูลในตำแหน่งนี้เป็นเพียงตัวชี้วัดที่เกี่ยวข้องจากบันทึก ไม่สามารถยืนยันความผิดปกติของอวัยวะหรือกล้ามเนื้อได้</p>')+
-      card('กราฟเรดาร์ภาพรวม 6 ด้าน',healthRadarChart(h,latest))+card('กราฟประเมินสุขภาพ',healthAssessmentChart(h))+card('โภชนาการวันนี้',targetRows+'<div class="button-row"><button type="button" class="secondary-button" data-go="nutrition">ไปบันทึกอาหาร</button><button type="button" class="secondary-button" data-go="settings">ตั้งเป้าหมายโภชนาการ</button></div>')+
+      card('กราฟประเมินสุขภาพ',healthAssessmentChart(h))+card('โภชนาการวันนี้',targetRows+'<div class="button-row"><button type="button" class="secondary-button" data-go="nutrition">ไปบันทึกอาหาร</button><button type="button" class="secondary-button" data-go="settings">ตั้งเป้าหมายโภชนาการ</button></div>')+
       card('บันทึกการนอนและความพร้อม',readinessForm+'<p class="muted small-text">ระบบจะบันทึกใน readinessLogs เดิมของบัญชี ไม่สร้างตารางสุขภาพใหม่ หากกรอกเวลาเข้านอนและตื่นนอน ระบบจะคำนวณชั่วโมงนอนให้อัตโนมัติ</p>')+'</div></div>'+
       card('ข้อมูลร่างกายและกิจกรรมเพิ่มเติม','<div class="button-row"><button type="button" class="secondary-button" data-go="body">จัดการข้อมูลร่างกาย</button><button type="button" class="secondary-button" data-go="exercise">ประวัติออกกำลังกาย</button><button type="button" class="secondary-button" data-go="time">บันทึกกิจกรรมและเวลา</button></div>')+
       '<p class="health-footnote">การวิเคราะห์นี้เป็นข้อมูลเพื่อดูแลสุขภาวะ ไม่ใช่การวินิจฉัยโรค การขาดวิตามิน/แร่ธาตุ ความผิดปกติของอวัยวะ หรือภาวะทางการแพทย์ต้องอาศัยข้อมูลเฉพาะและอาจต้องตรวจโดยบุคลากรทางการแพทย์</p>';
