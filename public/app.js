@@ -121,7 +121,7 @@
       const t=h.nutrition.targets[key];
       if(!t)return '<div class="health-target-row"><span>'+meta[0]+'</span><b>ยังไม่ได้ตั้งเป้าหมาย</b><small>ตั้งค่าได้ในเมนูตั้งค่าเว็บไซต์</small></div>';
       const ratio=Math.max(0,Math.min(100,t.ratio*100));
-      const state=t.ratio<.8?'ต่ำกว่าเป้าหมายที่ตั้งไว้':t.ratio>1.2?'สูงกว่าเป้าหมายที่ตั้งไว้':'ใกล้เป้าหมาย';
+      const state=t.ratio<.8?'ยอดบันทึกยังต่ำกว่าเป้าหมาย':t.ratio>1.2?'ยอดบันทึกสูงกว่าเป้าหมาย':'ยอดบันทึกใกล้เป้าหมาย';
       return '<div class="health-target-row"><div><span>'+meta[0]+'</span><b>'+Math.round(t.actual).toLocaleString('th-TH')+' / '+t.target.toLocaleString('th-TH')+' '+meta[1]+'</b></div><div class="health-progress"><i style="width:'+ratio+'%"></i></div><small>'+state+' · คำนวณจากรายการที่บันทึกแล้ว</small></div>';
     }).join('');
     const m=h.body.latest;
@@ -137,7 +137,9 @@
       ['หัวใจและการไหลเวียน',m?.restingHeartRate?m.restingHeartRate+' ครั้ง/นาที':'ยังไม่มีชีพจรพัก',h.activity.movementMinutes7+' นาทีออกกำลังกายที่บันทึกใน 7 วัน','ไม่มีข้อมูลความดันหรือผลตรวจหัวใจ จึงประเมินสุขภาพหัวใจไม่ได้'],
       ['กล้ามเนื้อและกระดูก',h.activity.strengthDays7+' วันฝึก',h.activity.workoutSessions7+' รายการฝึกใน 7 วัน','ยังไม่มีข้อมูลความแข็งแรงหรือมวลกระดูกโดยตรง'],
       ['โภชนาการและการย่อยอาหาร',h.nutrition.today.entries+' รายการอาหาร',Math.round(h.nutrition.today.calories)+' kcal ที่บันทึกวันนี้','ยังไม่มีข้อมูลใยอาหาร วิตามิน แร่ธาตุ หรืออาการทางเดินอาหารครบถ้วน'],
-      ['น้ำหนักและการเผาผลาญ',h.body.bmi?('BMI '+h.body.bmi.toFixed(1)):'ยังคำนวณ BMI ไม่ได้',m?.weight?('น้ำหนัก '+m.weight+' kg'):'ยังไม่มีน้ำหนักล่าสุด','BMI เป็นเพียงตัวชี้วัดคัดกรอง ไม่ใช่ผลตรวจระบบเผาผลาญ']
+      ['น้ำหนักและการเผาผลาญ',h.body.bmi?('BMI '+h.body.bmi.toFixed(1)):'ยังคำนวณ BMI ไม่ได้',m?.weight?('น้ำหนัก '+m.weight+' kg'):'ยังไม่มีน้ำหนักล่าสุด','BMI เป็นเพียงตัวชี้วัดคัดกรอง ไม่ใช่ผลตรวจระบบเผาผลาญ'],
+      ['การดื่มน้ำ',latest.water!=null?latest.water+' มล.':'ยังไม่มีข้อมูล','ข้อมูลที่บันทึกในวันที่เลือก','ไม่มีเป้าหมายเฉพาะบุคคล จึงไม่ตัดสินว่าดื่มน้ำน้อยหรือมาก'],
+      ['ระบบหายใจและภูมิคุ้มกัน','ยังไม่มีข้อมูลเฉพาะ','ไม่มีค่าที่ใช้ประเมินโดยตรง','ไม่สามารถประเมินการทำงานของปอดหรือภูมิคุ้มกันจากบันทึกกิจวัตรได้']
     ];
     const readinessForm = '<form id="health-daily-form" class="form-grid health-entry-form">'+
       formField('วันที่บันทึก','<input type="date" name="date" value="'+selectedDate+'" required>')+
