@@ -61,19 +61,25 @@
     try { const value = JSON.parse(localStorage.getItem(key)); return count + (Array.isArray(value) ? value.length : value && typeof value === 'object' ? 1 : 0); } catch { return count; }
   },0);
   let saveQueue = Promise.resolve();
+  let lastSavedData = null;
+  let saveRevision = 0;
+  const cloneData = value => JSON.parse(JSON.stringify(value));
   function save(message = 'บันทึกข้อมูลแล้ว') {
+    const snapshot = cloneData(data);
+    const revision = ++saveRevision;
     notice = 'กำลังบันทึกข้อมูล…';
     render();
-    const snapshot = JSON.parse(JSON.stringify(data));
     saveQueue = saveQueue.catch(() => {}).then(() => window.LHPAuth.saveData(snapshot)).then(result => {
-      notice = result && result.fallback ? message + ' (โหมดสำรองของเบราว์เซอร์)' : message;
+      lastSavedData = cloneData(snapshot);
+      notice = result && result.fallback ? message + ' (โหมดสำรองของเบราว์เซอร์)' : message + (result?.verified ? ' · ยืนยันบนคลาวด์แล้ว' : '');
       render();
       return true;
     }).catch(error => {
       console.error('บันทึกข้อมูลไม่สำเร็จ', error);
-      notice = 'บันทึกไม่สำเร็จ: ' + String(error?.message || 'ไม่ทราบสาเหตุ') + ' · ข้อมูลยังไม่ยืนยันว่าถูกจัดเก็บ';
+      if (revision === saveRevision && lastSavedData) data = cloneData(lastSavedData);
+      notice = 'บันทึกไม่สำเร็จ: ' + String(error?.message || 'ไม่ทราบสาเหตุ') + ' · คืนข้อมูลเป็นรายการที่บันทึกสำเร็จล่าสุดแล้ว';
       render();
-      alert('บันทึกไม่สำเร็จ: ' + String(error?.message || 'ไม่ทราบสาเหตุ') + '\nข้อมูลที่แก้ไขยังไม่ยืนยันว่าถูกจัดเก็บ กรุณาลองใหม่');
+      alert('บันทึกไม่สำเร็จ: ' + String(error?.message || 'ไม่ทราบสาเหตุ') + '\nระบบคืนข้อมูลเป็นรายการที่บันทึกสำเร็จล่าสุดแล้ว กรุณาลองใหม่');
       return false;
     });
     return saveQueue;
@@ -269,6 +275,7 @@
     $('#health-daily-form')?.addEventListener('submit',async e=>{
       e.preventDefault();
       const f=new FormData(e.currentTarget),date=String(f.get('date')||'');
+      if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)){alert('กรุณาเลือกวันที่บันทึกให้ถูกต้อง');return;}
       const start=String(f.get('sleepStart')||''),end=String(f.get('wakeTime')||'');
       if(Boolean(start)!==Boolean(end)){alert('กรุณากรอกเวลาเข้านอนและเวลาตื่นนอนให้ครบทั้งคู่');return;}
       const previous=[...(data.readinessLogs||[])].filter(x=>x.date===date).sort((a,b)=>(Date.parse(b.updatedAt||b.createdAt||0)||0)-(Date.parse(a.updatedAt||a.createdAt||0)||0))[0];
@@ -698,6 +705,7 @@
       if (!window.LHPAuth.getUser()) await window.LHPAuth.waitForUser();
       const loaded = await window.LHPAuth.loadData(KEY);
       data = normalizeData(loaded.data);
+      lastSavedData = cloneData(data);
       applySitePreferences();
       notice = loaded.migrated ? 'นำเข้าข้อมูลเดิมเข้าบัญชีนี้แล้ว (สำเนาต้นฉบับยังอยู่ในอุปกรณ์)' : '';
       render();
