@@ -376,3 +376,14 @@ The feature is an informational wellness aid and is not a substitute for clinica
 - Scores are normalized to 0–100 only for the dimensions with a defensible existing target/reference. Hydration remains unscored without a personal target; missing data remains blank rather than being treated as zero.
 - The radar polygon is filled only when all six axes have values. When one or more axes are unknown, only adjacent known points are connected and the missing dimensions are listed as unavailable.
 - This is a lifestyle tracking visualization, not a medical score or diagnosis.
+
+
+## AI health feedback panel (2026-11-30)
+
+The Personal Health Center includes an explicit user-triggered Gemini health-review panel in the previously unused left-column space. It reuses the authenticated /api/workout-coach endpoint and existing account Gemini quota reservation/refund flow; no new paid service, API key, Supabase table, or quota system is introduced.
+
+- The review compares available data with general adult reference criteria: sleep 7–9 hours, BMI 18.5–24.9 as a screening range, and physical-activity guidance of 150–300 moderate or 75–150 vigorous minutes weekly plus muscle strengthening on at least 2 days.
+- Logged activity minutes are not treated as meeting the physical-activity guideline unless intensity/type is known. Nutrition is compared only with the user's configured targets when the separate nutrition-sharing permission is enabled. Hydration is not judged against a universal target.
+- The panel requires the existing training-profile permission to share data with Gemini. It sends only aggregated health indicators for the selected date/window, not account name or identifying details. Food/macronutrient totals and personal nutrition targets are sent only when shareNutritionWithGemini is enabled.
+- The user explicitly starts each analysis; results are not automatically requested on page load and are not persisted as a new health record.
+- AI output must distinguish general references from logged observations, identify missing data, offer practical steps, and avoid medical diagnosis or unsupported deficiency/organ-health claims.
