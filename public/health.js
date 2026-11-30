@@ -69,7 +69,7 @@
     };
   }
   function sleepDuration(start,end){
-    if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(start))||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(end)))return null;
+    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(start))||!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(end)))return null;
     const [sh,sm]=start.split(':').map(Number),[eh,em]=end.split(':').map(Number);
     let minutes=eh*60+em-(sh*60+sm);
     if(minutes<=0)minutes+=1440;
