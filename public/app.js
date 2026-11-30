@@ -130,6 +130,8 @@
       add(nutritionNames[key],Math.round(t.actual)+' / '+t.target,key==='calories'?'kcal':'g',pct<80?'low':pct>120?'high':'goal','เทียบเป้าหมายที่คุณตั้งไว้ · จากอาหารที่บันทึกวันนี้',pct);
     }
     add('กิจกรรมทางกาย',h.activity.movementMinutes7,'นาที','unknown','เวลาที่บันทึก 7 วัน · ยังไม่ทราบความหนัก จึงเทียบเกณฑ์กิจกรรมระดับปานกลาง/หนักไม่ได้',null);
+    const water=h.readiness?.water??h.body.latest?.water;
+    add('ปริมาณน้ำดื่ม',water==null?'ไม่มีข้อมูล':water,'มล.','unknown','แสดงค่าที่บันทึกเท่านั้น · ยังไม่มีเป้าหมายเฉพาะบุคคล จึงไม่ตัดสินว่าต่ำหรือสูง',null);
     return '<div class="health-chart-legend"><span><i class="good"></i>อยู่ในเกณฑ์</span><span><i class="low"></i>ต่ำกว่า</span><span><i class="high"></i>สูงกว่า</span><span><i class="unknown"></i>ไม่มีเกณฑ์/ข้อมูลไม่พอ</span></div><div class="health-assessment-chart">'+rows.join('')+'</div><p class="health-chart-note">เกณฑ์การนอนและ BMI เป็นค่าอ้างอิงทั่วไป ไม่ใช่การวินิจฉัยเฉพาะบุคคล ส่วนโภชนาการเทียบกับเป้าหมายที่คุณตั้งเอง และกิจกรรมจะยังไม่ตัดสินระดับความเพียงพอหากไม่ทราบความหนักของกิจกรรม</p>';
   }
   function renderHealth() {
