@@ -368,3 +368,11 @@ The feature is an informational wellness aid and is not a substitute for clinica
 - Nutrition rows compare recorded daily calories, protein, carbohydrates, and fat only against targets the user has configured. They are explicitly described as personal-goal comparisons, not universal clinical standards.
 - Activity duration and hydration are displayed as recorded values but remain “not assessed” because the existing records do not consistently include intensity or an individualized hydration target.
 - Missing data and insufficient sleep records remain “not assessed”; they are never silently treated as normal or deficient.
+
+
+### Six-axis health radar chart (2026-11-30)
+
+- Added a separate six-axis radar chart for sleep, nutrition goal adherence, BMI screening range, strength-training days, self-reported recovery, and hydration.
+- Scores are normalized to 0–100 only for the dimensions with a defensible existing target/reference. Hydration remains unscored without a personal target; missing data remains blank rather than being treated as zero.
+- The radar polygon is filled only when all six axes have values. When one or more axes are unknown, only adjacent known points are connected and the missing dimensions are listed as unavailable.
+- This is a lifestyle tracking visualization, not a medical score or diagnosis.
