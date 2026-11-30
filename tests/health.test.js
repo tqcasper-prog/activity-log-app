@@ -7,6 +7,7 @@ test('sleep duration handles overnight sleep and invalid times',()=>{
   assert.equal(H.sleepDuration('22:00','06:30'),8.5);
   assert.equal(H.sleepDuration('23:30','07:00'),7.5);
   assert.equal(H.sleepDuration('25:00','07:00'),null);
+  assert.equal(H.sleepDuration('22:00','22:00'),null);
 });
 
 test('readiness sleep takes precedence over duplicate body-measurement sleep',()=>{
