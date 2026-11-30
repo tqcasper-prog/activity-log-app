@@ -387,3 +387,13 @@ The Personal Health Center includes an explicit user-triggered Gemini health-rev
 - The panel requires the existing training-profile permission to share data with Gemini. It sends only aggregated health indicators for the selected date/window, not account name or identifying details. Food/macronutrient totals and personal nutrition targets are sent only when shareNutritionWithGemini is enabled.
 - The user explicitly starts each analysis; results are not automatically requested on page load and are not persisted as a new health record.
 - AI output must distinguish general references from logged observations, identify missing data, offer practical steps, and avoid medical diagnosis or unsupported deficiency/organ-health claims.
+
+
+### Save reliability audit and hardening (2026-11-30)
+
+- Audited all app data-entry handlers. Multiple pages shared a save helper but did not individually roll back in-memory changes when cloud persistence failed; this could leave unsaved values visible until reload.
+- The shared save helper now keeps the last confirmed cloud snapshot and restores it after the latest failed save. Queued saves retain ordering and an earlier failed request cannot roll back a newer pending change.
+- Supabase writes now request the persisted row back through the authenticated user's existing SELECT policy and verify the returned owner ID before reporting success. The local backup is updated only after Supabase confirms the upsert; a failed cloud write no longer overwrites the backup with unconfirmed data.
+- The Health Center sleep/readiness form validates the selected ISO date before changing the record.
+- No table, schema, RLS policy, authentication setting, or existing user record was changed.
+- Verification status: source-level syntax and regression checks are required before Preview deployment; production remains unchanged until explicit approval.
