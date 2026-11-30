@@ -313,20 +313,36 @@ body.lhp-reduce-motion *,body.lhp-reduce-motion *::before,body.lhp-reduce-motion
 .health-chart-note{margin:12px 0 0}
 
 
-/* Six-axis health radar chart */
-.health-radar-wrap{display:grid;grid-template-columns:minmax(240px,1fr) minmax(190px,1fr);align-items:center;gap:12px}
-.health-radar-svg{width:100%;max-width:360px;margin:auto;overflow:visible}
-.health-radar-grid{fill:none;stroke:var(--line);stroke-width:1}
-.health-radar-axis{stroke:var(--line);stroke-width:1}
-.health-radar-area{fill:rgba(65,145,190,.2);stroke:#3989b5;stroke-width:2}
-.health-radar-segment{stroke:#3989b5;stroke-width:2.5;stroke-linecap:round}
-.health-radar-dot{fill:#3989b5;stroke:var(--card);stroke-width:1.5}
-.health-radar-label{fill:var(--text);font-size:10px;font-weight:600}
-.health-radar-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.health-radar-item{padding:10px;border:1px solid var(--line);border-radius:10px;min-width:0;display:flex;flex-direction:column;gap:4px}
-.health-radar-item>b{font-size:11px}
-.health-radar-item>strong{font-size:17px}
-.health-radar-item>small{font-size:10px;line-height:1.5;color:var(--muted)}
-.health-radar-item .health-status{align-self:flex-start;white-space:normal}
-@media(max-width:720px){.health-radar-wrap{grid-template-columns:1fr}.health-radar-svg{max-width:330px}.health-radar-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Six-axis health radar chart — featured, full-width presentation */
+.health-radar-feature{grid-column:1/-1;margin:18px 0 22px;padding:clamp(18px,3vw,30px)}
+.health-radar-feature .panel-heading{margin-bottom:18px}
+.health-radar-feature .panel-heading h2{font-size:clamp(18px,2vw,23px)}
+.health-radar-wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,.9fr);align-items:center;gap:clamp(18px,3vw,36px)}
+.health-radar-svg{display:block;width:100%;max-width:620px;margin:auto;overflow:visible}
+.health-radar-grid{fill:none;stroke:var(--line);stroke-width:1.5}
+.health-radar-axis{stroke:var(--line);stroke-width:1.5}
+.health-radar-area{fill:rgba(65,145,190,.24);stroke:#3989b5;stroke-width:3}
+.health-radar-segment{stroke:#3989b5;stroke-width:4;stroke-linecap:round}
+.health-radar-dot{fill:#3989b5;stroke:var(--surface);stroke-width:2.5}
+.health-radar-label{fill:var(--ink);font-size:15px;font-weight:750}
+.health-radar-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.health-radar-item{padding:13px;border:1px solid var(--line);border-radius:12px;min-width:0;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.health-radar-item>b{font-size:13px}
+.health-radar-item>strong{font-size:21px;line-height:1.2}
+.health-radar-item>small{font-size:11px;line-height:1.55;color:var(--muted)}
+.health-radar-item .health-status{align-self:flex-start;white-space:normal;font-size:10px}
+.health-radar-feature .health-chart-note{font-size:12px;line-height:1.7;margin-top:18px}
+@media(max-width:820px){
+  .health-radar-feature{grid-column:auto}
+  .health-radar-wrap{grid-template-columns:1fr}
+  .health-radar-svg{max-width:560px}
+  .health-radar-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+  .health-radar-feature{padding:15px 12px}
+  .health-radar-svg{max-width:100%}
+  .health-radar-list{gap:8px}
+  .health-radar-item{padding:10px}
+  .health-radar-item>strong{font-size:18px}
+}
 @media(max-width:390px){.health-radar-list{grid-template-columns:1fr}}
