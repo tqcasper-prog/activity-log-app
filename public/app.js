@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const D = window.LHPDomain;
+  const H = window.LHPHealth;
   const KEY = 'lhp_v2';
 
   const COACH_QUOTA_KEY = 'lhp_gemini_free_usage_v1';
@@ -105,7 +106,7 @@
     const zones = front
       ? [['head',130,48],['chest',130,130],['abdomen',130,190],['leftArm',62,155],['rightArm',198,155],['hips',130,245],['leftLeg',105,345],['rightLeg',155,345]]
       : [['head',130,48],['back',130,155],['leftArm',62,155],['rightArm',198,155],['hips',130,245],['leftLeg',105,345],['rightLeg',155,345]];
-    const figure = '<g class="health-silhouette"><circle cx="130" cy="48" r="27"/><path d="M115 76 L145 76 L151 101 Q170 103 181 115 L173 226 Q163 242 145 247 L115 247 Q97 242 87 226 L79 115 Q90 103 109 101 Z"/><path d="M83 111 Q67 108 58 125 L35 220 Q31 237 44 241 Q57 245 63 228 L94 151 Z"/><path d="M177 111 Q193 108 202 125 L225 220 Q229 237 216 241 Q203 245 197 228 L166 151 Z"/><path d="M99 238 Q130 250 161 238 L158 275 L151 389 Q149 407 135 407 Q121 407 119 389 L112 275 Z"/><path d="M112 270 L119 390 Q120 407 105 407 Q91 407 90 389 L87 274 Z" transform="translate(0 0)"/><path d="M148 270 L141 390 Q140 407 155 407 Q169 407 170 389 L173 274 Z"/><path d="M91 389 Q103 397 119 390 L118 423 Q115 437 96 437 L77 437 Q72 433 79 424 Z"/><path d="M141 390 Q157 397 169 389 L181 424 Q188 433 183 437 L164 437 Q145 437 142 423 Z"/></g>';
+    const figure = '<g class="health-silhouette"><circle cx="130" cy="48" r="27"/><path d="M115 76 L145 76 L150 101 Q169 103 180 115 L173 221 Q160 245 145 249 L115 249 Q100 245 87 221 L80 115 Q91 103 110 101 Z"/><path d="M83 111 Q67 108 58 125 L35 220 Q31 237 44 241 Q57 245 63 228 L94 151 Z"/><path d="M177 111 Q193 108 202 125 L225 220 Q229 237 216 241 Q203 245 197 228 L166 151 Z"/><path d="M105 239 L130 249 L124 389 Q123 407 107 407 Q91 407 90 389 L88 274 Z"/><path d="M130 249 L155 239 L172 274 L170 389 Q169 407 153 407 Q137 407 136 389 Z"/><path d="M91 389 Q105 396 124 389 L118 423 Q115 437 96 437 L77 437 Q72 433 79 424 Z"/><path d="M136 389 Q155 396 169 389 L181 424 Q188 433 183 437 L164 437 Q145 437 142 423 Z"/></g>';
     const marks = zones.map(([id,x,y]) => '<g class="health-zone '+(selectedHealthArea===id?'selected':'')+'" data-body-area="'+id+'" role="button" tabindex="0" aria-label="เลือก'+(healthAreas.find(a=>a[0]===id)?.[1]||id)+'"><circle cx="'+x+'" cy="'+y+'" r="'+(id==='head'?18:22)+'"/><circle class="health-zone-core" cx="'+x+'" cy="'+y+'" r="5"/></g>').join('');
     const backDetail = front ? '<path class="body-detail" d="M104 119 Q130 133 156 119 M103 181 Q130 192 157 181"/>' : '<path class="body-detail" d="M130 111 L130 232 M101 127 Q130 144 159 127 M102 183 Q130 199 158 183"/>';
     return '<svg class="health-human-svg" viewBox="0 0 260 465" role="img" aria-label="โครงร่างมนุษย์สีขาว มุมมอง'+(front?'ด้านหน้า':'ด้านหลัง')+'">'+figure+backDetail+marks+'</svg>';
