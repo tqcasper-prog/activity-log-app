@@ -91,15 +91,16 @@ module.exports = async function workoutCoach(req,res) {
   const date=cleanText(body.date,10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json(res,400,{error:"วันที่ไม่ถูกต้อง"});
   const isHealthReview=body.mode==="health_review";
+  const reviewNumber=value=>value==null||value===""?null:(Number.isFinite(Number(value))?Number(value):null);
   const healthReview=isHealthReview&&body.healthReview&&typeof body.healthReview==="object"?{
-    sleepAverageHours:Number.isFinite(Number(body.healthReview.sleepAverageHours))?Math.min(24,Math.max(0,Number(body.healthReview.sleepAverageHours))):null,
+    sleepAverageHours:reviewNumber(body.healthReview.sleepAverageHours),
     sleepNights:Number.isFinite(Number(body.healthReview.sleepNights))?Math.min(7,Math.max(0,Number(body.healthReview.sleepNights))):0,
-    bmi:Number.isFinite(Number(body.healthReview.bmi))?Math.min(100,Math.max(0,Number(body.healthReview.bmi))):null,
-    weightKg:Number.isFinite(Number(body.healthReview.weightKg))?Math.min(500,Math.max(0,Number(body.healthReview.weightKg))):null,
-    heightCm:Number.isFinite(Number(body.healthReview.heightCm))?Math.min(300,Math.max(0,Number(body.healthReview.heightCm))):null,
+    bmi:reviewNumber(body.healthReview.bmi),
+    weightKg:reviewNumber(body.healthReview.weightKg),
+    heightCm:reviewNumber(body.healthReview.heightCm),
     strengthDays7:Number.isFinite(Number(body.healthReview.strengthDays7))?Math.min(7,Math.max(0,Number(body.healthReview.strengthDays7))):null,
-    activityMinutes7:Number.isFinite(Number(body.healthReview.activityMinutes7))?Math.min(10080,Math.max(0,Number(body.healthReview.activityMinutes7))):null,
-    waterMl:Number.isFinite(Number(body.healthReview.waterMl))?Math.min(20000,Math.max(0,Number(body.healthReview.waterMl))):null,
+    activityMinutes7:reviewNumber(body.healthReview.activityMinutes7),
+    waterMl:reviewNumber(body.healthReview.waterMl),
     nutrition:body.healthReview.shareNutrition===true&&body.healthReview.nutrition&&typeof body.healthReview.nutrition==="object"?{
       calories:Number.isFinite(Number(body.healthReview.nutrition.calories))?Math.max(0,Number(body.healthReview.nutrition.calories)):null,
       protein:Number.isFinite(Number(body.healthReview.nutrition.protein))?Math.max(0,Number(body.healthReview.nutrition.protein)):null,
