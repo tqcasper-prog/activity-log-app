@@ -90,6 +90,28 @@ module.exports = async function workoutCoach(req,res) {
   if(Buffer.byteLength(JSON.stringify(body),"utf8")>24000) return json(res,413,{error:"ข้อมูลที่ส่งมีขนาดใหญ่เกินไป"});
   const date=cleanText(body.date,10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json(res,400,{error:"วันที่ไม่ถูกต้อง"});
+  const isHealthReview=body.mode==="health_review";
+  const healthReview=isHealthReview&&body.healthReview&&typeof body.healthReview==="object"?{
+    sleepAverageHours:Number.isFinite(Number(body.healthReview.sleepAverageHours))?Math.min(24,Math.max(0,Number(body.healthReview.sleepAverageHours))):null,
+    sleepNights:Number.isFinite(Number(body.healthReview.sleepNights))?Math.min(7,Math.max(0,Number(body.healthReview.sleepNights))):0,
+    bmi:Number.isFinite(Number(body.healthReview.bmi))?Math.min(100,Math.max(0,Number(body.healthReview.bmi))):null,
+    weightKg:Number.isFinite(Number(body.healthReview.weightKg))?Math.min(500,Math.max(0,Number(body.healthReview.weightKg))):null,
+    heightCm:Number.isFinite(Number(body.healthReview.heightCm))?Math.min(300,Math.max(0,Number(body.healthReview.heightCm))):null,
+    strengthDays7:Number.isFinite(Number(body.healthReview.strengthDays7))?Math.min(7,Math.max(0,Number(body.healthReview.strengthDays7))):null,
+    activityMinutes7:Number.isFinite(Number(body.healthReview.activityMinutes7))?Math.min(10080,Math.max(0,Number(body.healthReview.activityMinutes7))):null,
+    waterMl:Number.isFinite(Number(body.healthReview.waterMl))?Math.min(20000,Math.max(0,Number(body.healthReview.waterMl))):null,
+    nutrition:body.healthReview.shareNutrition===true&&body.healthReview.nutrition&&typeof body.healthReview.nutrition==="object"?{
+      calories:Number.isFinite(Number(body.healthReview.nutrition.calories))?Math.max(0,Number(body.healthReview.nutrition.calories)):null,
+      protein:Number.isFinite(Number(body.healthReview.nutrition.protein))?Math.max(0,Number(body.healthReview.nutrition.protein)):null,
+      carbs:Number.isFinite(Number(body.healthReview.nutrition.carbs))?Math.max(0,Number(body.healthReview.nutrition.carbs)):null,
+      fat:Number.isFinite(Number(body.healthReview.nutrition.fat))?Math.max(0,Number(body.healthReview.nutrition.fat)):null,
+      targets:body.healthReview.nutrition.targets&&typeof body.healthReview.nutrition.targets==="object"?{
+        calories:Number(body.healthReview.nutrition.targets.calories)||0,protein:Number(body.healthReview.nutrition.targets.protein)||0,
+        carbs:Number(body.healthReview.nutrition.targets.carbs)||0,fat:Number(body.healthReview.nutrition.targets.fat)||0
+      }:null
+    }:null
+  }:null;
+  if(isHealthReview&&!healthReview)return json(res,400,{error:"ข้อมูลสุขภาพสำหรับการวิเคราะห์ไม่ถูกต้อง"});
   const message=cleanText(body.message,1200);
   const conversation=Array.isArray(body.conversation)?body.conversation.slice(-4).map(item=>({role:item?.role==="assistant"?"assistant":"user",text:cleanText(item?.text,600)})).filter(item=>item.text):[];
   const workouts=Array.isArray(body.workouts)?body.workouts.slice(0,8).map(item=>({
@@ -135,7 +157,7 @@ module.exports = async function workoutCoach(req,res) {
     carbs:Number.isFinite(Number(body.nutritionTargets.carbs))?Math.max(0,Math.min(1000,Number(body.nutritionTargets.carbs))):0,
     fat:Number.isFinite(Number(body.nutritionTargets.fat))?Math.max(0,Math.min(1000,Number(body.nutritionTargets.fat))):0
   }:{calories:0,protein:0,carbs:0,fat:0};
-  const topics=classifyTopics(message||conversation.map(item=>item.text).join(" "));
+  const topics=isHealthReview?["general"]:classifyTopics(message||conversation.map(item=>item.text).join(" "));
   const topicLabels=topics.map(topic=>TOPIC_LABELS[topic]);
   const existingPlan=body.existingPlan&&typeof body.existingPlan==="object"?{
     title:cleanText(body.existingPlan.title,100),restDay:Boolean(body.existingPlan.restDay),
@@ -228,7 +250,16 @@ module.exports = async function workoutCoach(req,res) {
     sources:evidenceLibrary.sources.filter(source=>usedSourceIds.has(source.id)).map(({id,title,organization,year,evidenceType,url})=>({id,title,organization,year,evidenceType,url})),
     coverageLimitations:needsExerciseCatalog?evidenceLibrary.coverageLimitations:[]
   };
-  const systemInstruction=`คุณคือโค้ชสุขภาพและการฝึกสำหรับผู้ใหญ่ ตอบภาษาไทยเป็นหลัก กระชับ ชัดเจน และอิงข้อมูลที่ได้รับ
+  const systemInstruction=isHealthReview?\`คุณคือผู้ช่วยให้ความรู้ด้านสุขภาวะสำหรับผู้ใหญ่ ตอบภาษาไทยอย่างชัดเจน เป็นกลาง และไม่ตัดสินผู้ใช้
+วิเคราะห์ข้อมูลสุขภาพที่ได้รับโดยเทียบกับเกณฑ์อ้างอิงทั่วไปสำหรับผู้ใหญ่:
+- การนอน: โดยทั่วไปผู้ใหญ่ควรนอนประมาณ 7–9 ชั่วโมงต่อคืน หากมีข้อมูลไม่ถึง 3 คืนให้ระบุว่าข้อมูลยังไม่พอ
+- BMI: ช่วง 18.5–24.9 kg/m² เป็นช่วงคัดกรองทั่วไปเท่านั้น ไม่ใช่เกณฑ์วินิจฉัย และ BMI ไม่สะท้อนมวลกล้ามเนื้อหรือองค์ประกอบร่างกาย
+- กิจกรรมทางกาย: แนวทางทั่วไปคือกิจกรรมระดับปานกลาง 150–300 นาที/สัปดาห์ หรือระดับหนัก 75–150 นาที/สัปดาห์ และฝึกกล้ามเนื้ออย่างน้อย 2 วัน/สัปดาห์ แต่ห้ามเทียบเวลาที่บันทึกกับเกณฑ์นี้เป็นผลสรุป หากไม่ทราบความหนักและชนิดกิจกรรม ให้ระบุว่ายังประเมินไม่ได้
+- โภชนาการ: ใช้เป้าหมายที่ผู้ใช้ตั้งไว้เพื่อบอกแนวโน้มเท่านั้น ห้ามอ้างว่าเป็นเกณฑ์มาตรฐานทางการแพทย์ และห้ามตัดสินว่าขาดสารอาหารจากบันทึกอาหารเพียงอย่างเดียว
+- น้ำดื่ม: ไม่มีปริมาณเดียวที่เหมาะกับทุกคน ให้แสดงข้อมูลเท่าที่มี ห้ามฟันธงว่าดื่มน้อยหรือมากหากไม่มีบริบท
+ให้สรุปเป็น 4 ส่วนใน reply: (1) จุดที่ทำได้ดี (2) จุดที่ควรใส่ใจโดยเรียงความสำคัญ (3) ข้อมูลที่ยังขาด/ประเมินไม่ได้ (4) ขั้นตอนที่ทำได้จริง 2–4 ข้อ
+ต้องระบุว่าข้อสรุปใดอิงเกณฑ์ทั่วไปและข้อใดเป็นเพียงข้อมูลบันทึก ห้ามวินิจฉัยโรค ห้ามอนุมานโรค การขาดวิตามิน/แร่ธาตุ หรือความผิดปกติของอวัยวะ หากพบข้อมูลที่อาจเสี่ยงให้แนะนำปรึกษาบุคลากรทางการแพทย์อย่างเหมาะสม ห้ามสร้างตัวเลขหรือผลตรวจที่ไม่มี
+ตอบ JSON ตาม schema เท่านั้น โดย hasPlan=false และ plan เป็น object ว่างตามฟิลด์ที่ schema กำหนด (date, title, reason, restDay, evidenceSummary, evidenceIds, items)\`:\`คุณคือโค้ชสุขภาพและการฝึกสำหรับผู้ใหญ่ ตอบภาษาไทยเป็นหลัก กระชับ ชัดเจน และอิงข้อมูลที่ได้รับ
 ใช้เฉพาะหลักฐานใน evidenceBase; อ้างอิงได้เฉพาะ source ID ที่มีอยู่ ห้ามสร้างงานวิจัย ปี DOI หรือลิงก์ ห้ามอ้างว่าค้นเว็บ
 หากสร้างแผน ให้เลือกเฉพาะ exerciseId ใน evidenceBase.exercises และไม่เกิน 6 ท่า ระบุเหตุผล เซ็ต ครั้ง/เวลา เวลาพัก กล้ามเนื้อเป้าหมาย และข้อควรระวัง เทคนิคเฉพาะท่าต้องยึดข้อมูลจากคลังที่เชื่อถือได้ แยกหลักฐานระดับโปรแกรมออกจากคำอธิบายเทคนิคของท่า
 ปรับแผนตามเป้าหมาย ประสบการณ์ สถานที่ อุปกรณ์ ประวัติฝึก การนอน ความล้า และอาการเจ็บ ห้ามเดาข้อมูลที่ไม่มี หากไม่มีอุปกรณ์ให้เลือกท่าที่ไม่ต้องใช้อุปกรณ์ โดยอาจใช้เฟอร์นิเจอร์ในบ้านที่มั่นคง เช่น เก้าอี้เพื่อพยุงตัวได้เมื่อคลังระบุไว้ และต้องแจ้งผู้ใช้ให้ตรวจความมั่นคงก่อนใช้ หากไม่ทราบชนิดอุปกรณ์ห้ามเดา
@@ -238,7 +269,7 @@ module.exports = async function workoutCoach(req,res) {
 ถ้าข้อมูลไม่พอหรือมีสัญญาณเสี่ยง ให้ถามเพิ่มหรือแนะนำพัก โดย hasPlan=false; ถ้าควรพักให้ restDay=true และ items=[]
 ภาพประกอบ: หากคำตอบทั่วไปมีหัวข้อที่อธิบายด้วยภาพแล้วเข้าใจง่ายขึ้น เช่น เทคนิคท่า กล้ามเนื้อ หรืออาหาร ให้ใส่ imageQuery เป็นวลีค้นหาภาษาอังกฤษสั้น ๆ 2–6 คำที่ตรงกับเนื้อหาคำตอบ; ถ้าไม่จำเป็นให้ใส่สตริงว่าง ห้ามใช้ imageQuery เพื่อสื่อว่าเป็นภาพทางการแพทย์หรือภาพของบุคคลจริง และห้ามใส่ URL
 ตอบ JSON ตาม schema เท่านั้น ใส่ evidenceIds ในระดับคำตอบ แผน และท่า โดยเลือกเฉพาะ ID ที่ได้รับ`;
-  const userContext={date,currentMessage:message||"ช่วยประเมินจากประวัติการฝึกและข้อมูลร่างกายที่บันทึกไว้สำหรับวันนี้",topicCategories:topics.map(topic=>({id:topic,label:TOPIC_LABELS[topic]})),trainingProfile:profile,bodyMeasurementHistory:bodyHistory,dailyReadinessHistory:readinessHistory,recentTrainingHistory:workouts,recentNutritionHistory:nutritionHistory,nutritionTargets,previousConversation:conversation,currentAcceptedPlan:existingPlan,evidenceBase:evidenceContext};
+  const userContext={date,currentMessage:message||"ช่วยประเมินข้อมูลสุขภาพจากเกณฑ์ทั่วไป",healthReview:isHealthReview?healthReview:undefined,topicCategories:topics.map(topic=>({id:topic,label:TOPIC_LABELS[topic]})),trainingProfile:profile,bodyMeasurementHistory:bodyHistory,dailyReadinessHistory:readinessHistory,recentTrainingHistory:workouts,recentNutritionHistory:nutritionHistory,nutritionTargets,previousConversation:conversation,currentAcceptedPlan:existingPlan,evidenceBase:evidenceContext};
   try {
     const model=process.env.GEMINI_MODEL||"gemini-3.8-flash";
     const requestBody=JSON.stringify({systemInstruction:{parts:[{text:systemInstruction}]},contents:[{role:"user",parts:[{text:JSON.stringify(userContext)}]}],
