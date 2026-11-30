@@ -318,3 +318,45 @@ This update is an incremental working baseline, not a claim that all M0–M7 acc
 - Expanded website settings with system/light/dark theme, font size, content width, compact/comfortable density, and reduced-motion preference. Settings are stored inside the authenticated user's `user_app_data` record and follow the account across devices.
 - No database schema change was needed. The implementation reuses existing profile and login-history tables and their owner-scoped RLS policies. It does not alter roles, account status, quota settings, authentication provider settings, or production configuration.
 - Verification performed: JavaScript syntax checks via the project test script are now included for `public/auth.js`; full browser end-to-end tests remain required for profile/password updates and responsive visual QA.
+
+
+## 11. Personal Health Center — implementation baseline (2026-11-30)
+
+### Product scope
+
+The Personal Health Center adds a Thai-first health overview with a simple white 2D human silhouette, front/back views, selectable body regions, nutrition progress against user-defined targets, sleep and readiness logging, activity summaries, and cautious system-level context cards.
+
+### Reuse existing records — no duplicate health tables
+
+The feature reads and writes the existing version-2 user_app_data.data JSON document:
+
+- measurements: weight, height, waist, water, resting pulse, and legacy sleep measurements.
+- meals: existing meal entries and estimated calories/macronutrients.
+- workouts / workoutPlans: existing performed sessions and accepted plans.
+- readinessLogs: existing daily sleep/recovery records; the Health Center extends records with optional bedtime, wake time, sleep quality, and water fields.
+- timeLogs: existing actual activity durations.
+
+No new Supabase table, migration, paid service, or external AI call is required for the initial Health Center. The current user_app_data owner-scoped RLS remains the persistence boundary. Readiness sleep entries take precedence over legacy measurement sleep on the same date to avoid counting the same night twice.
+
+### Calculation and interpretation rules
+
+- Sleep duration is calculated from bedtime and wake time when both are provided; overnight sessions are supported. Adults are generally advised to get at least 7 hours regularly, but this is a population-level reference, not an individual diagnosis.
+- Nutrition totals use only saved meal entries. Comparisons are shown only when the user has configured a target. Missing food details are not treated as nutrient deficiency.
+- Workout counts use recorded sessions. Movement minutes use time logs categorized as exercise; duration alone does not establish moderate/vigorous intensity.
+- BMI is shown only as a screening calculation from recorded weight and the latest available recorded height.
+- Hydration is shown as recorded intake only; no universal personal water target is inferred.
+- The 2D silhouette is a navigation aid. Highlighting a selected body region does not indicate disease, damage, or a nutrient deficiency.
+- Cards for organ systems show related lifestyle indicators and explicitly state when direct clinical measurements are unavailable. The app does not infer heart, neurological, digestive, immune, respiratory, bone, or metabolic disease from routine logs.
+
+### Initial implementation and remaining work
+
+- [x] Add a pure health-analysis module with seven-day summaries and sleep de-duplication.
+- [x] Add automated unit tests for sleep duration, duplicate sleep precedence, date-window aggregation, and unknown-data handling.
+- [x] Add a 2D front/back white body silhouette with selectable regions.
+- [x] Add daily sleep/readiness entry using the existing readinessLogs collection.
+- [x] Add summaries for nutrition, exercise, body measurements, and relevant system indicators.
+- [ ] Verify the complete browser workflow (save, reload, edit, and cross-device account sync).
+- [ ] Run full regression tests and responsive accessibility checks on Preview.
+- [ ] Expand data-entry options for activity type/intensity and optional clinical measurements only if the user explicitly requests them.
+
+The feature is an informational wellness aid and is not a substitute for clinical assessment. Missing measurements must remain labelled as unknown, never as a confirmed health problem.
