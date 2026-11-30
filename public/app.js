@@ -111,6 +111,27 @@
     const backDetail = front ? '<path class="body-detail" d="M104 119 Q130 133 156 119 M103 181 Q130 192 157 181"/>' : '<path class="body-detail" d="M130 111 L130 232 M101 127 Q130 144 159 127 M102 183 Q130 199 158 183"/>';
     return '<svg class="health-human-svg" viewBox="0 0 260 465" role="img" aria-label="โครงร่างมนุษย์สีขาว มุมมอง'+(front?'ด้านหน้า':'ด้านหลัง')+'">'+figure+backDetail+marks+'</svg>';
   }
+  function healthAssessmentChart(h) {
+    const rows=[];
+    const add=(name,value,unit,status,detail,ratio=null,range=null)=>{
+      const safeRatio=ratio===null?0:Math.max(0,Math.min(100,ratio));
+      rows.push('<div class="health-chart-row"><div class="health-chart-heading"><b>'+name+'</b><span class="health-status '+status+'">'+({good:'อยู่ในเกณฑ์อ้างอิง',low:'ต่ำกว่าเกณฑ์',high:'สูงกว่าเกณฑ์',goal:'ใกล้เป้าหมาย',unknown:'ยังประเมินไม่ได้'}[status]||'ยังประเมินไม่ได้')+'</span></div><div class="health-chart-value">'+value+(unit?' '+unit:'')+'</div>'+(ratio===null?'<div class="health-chart-track unknown"><i></i></div>':'<div class="health-chart-track"><i style="width:'+safeRatio+'%"></i>'+(range?'<span class="health-chart-range" style="left:'+range[0]+'%;width:'+(range[1]-range[0])+'%"></span>':'')+'</div>')+'<small>'+detail+'</small></div>');
+    };
+    const sleep=h.sleep.average7;
+    if(sleep===null||h.sleep.days7<3)add('การนอนเฉลี่ย 7 วัน',sleep===null?'ไม่มีข้อมูล':sleep.toFixed(1),'ชม.','unknown','ต้องมีข้อมูลอย่างน้อย 3 คืนเพื่อสรุปแนวโน้ม');
+    else add('การนอนเฉลี่ย 7 วัน',sleep.toFixed(1),'ชม.',sleep<7?'low':sleep>9?'high':'good','ช่วงอ้างอิงผู้ใหญ่ 7–9 ชั่วโมง/คืน · มีข้อมูล '+h.sleep.days7+' คืน',sleep/10*100,[70,90]);
+    if(h.body.bmi===null)add('ดัชนีมวลกาย (BMI)','ไม่มีข้อมูล','','unknown','ต้องมีน้ำหนักและส่วนสูงที่บันทึกไว้');
+    else add('ดัชนีมวลกาย (BMI)',h.body.bmi.toFixed(1),'',h.body.bmi<18.5?'low':h.body.bmi>=25?'high':'good','เกณฑ์คัดกรองผู้ใหญ่ทั่วไป 18.5–24.9 · ไม่ใช่การวินิจฉัย',h.body.bmi/35*100,[18.5/35*100,24.9/35*100]);
+    const nutritionNames={calories:'พลังงาน',protein:'โปรตีน',carbs:'คาร์โบไฮเดรต',fat:'ไขมัน'};
+    for(const key of Object.keys(nutritionNames)){
+      const t=h.nutrition.targets[key];
+      if(!t){add(nutritionNames[key],'ยังไม่ตั้งเป้า','','unknown','ตั้งเป้าหมายส่วนบุคคลก่อนจึงเปรียบเทียบได้');continue;}
+      const pct=t.ratio*100;
+      add(nutritionNames[key],Math.round(t.actual)+' / '+t.target,key==='calories'?'kcal':'g',pct<80?'low':pct>120?'high':'goal','เทียบเป้าหมายที่คุณตั้งไว้ · จากอาหารที่บันทึกวันนี้',pct);
+    }
+    add('กิจกรรมทางกาย',h.activity.movementMinutes7,'นาที','unknown','เวลาที่บันทึก 7 วัน · ยังไม่ทราบความหนัก จึงเทียบเกณฑ์กิจกรรมระดับปานกลาง/หนักไม่ได้',null);
+    return '<div class="health-chart-legend"><span><i class="good"></i>อยู่ในเกณฑ์</span><span><i class="low"></i>ต่ำกว่า</span><span><i class="high"></i>สูงกว่า</span><span><i class="unknown"></i>ไม่มีเกณฑ์/ข้อมูลไม่พอ</span></div><div class="health-assessment-chart">'+rows.join('')+'</div><p class="health-chart-note">เกณฑ์การนอนและ BMI เป็นค่าอ้างอิงทั่วไป ไม่ใช่การวินิจฉัยเฉพาะบุคคล ส่วนโภชนาการเทียบกับเป้าหมายที่คุณตั้งเอง และกิจกรรมจะยังไม่ตัดสินระดับความเพียงพอหากไม่ทราบความหนักของกิจกรรม</p>';
+  }
   function renderHealth() {
     const h = H.analyze(data, selectedDate);
     const latest = h.readiness || {};
@@ -156,7 +177,7 @@
       '<div class="stats-grid health-stats">'+stat('การนอนเฉลี่ย 7 วัน',sleepText(h.sleep.average7),h.sleep.days7+' วันที่มีข้อมูล')+stat('พลังงานวันนี้',Math.round(h.nutrition.today.calories)+' kcal',h.nutrition.today.entries+' รายการอาหาร')+stat('การฝึก 7 วัน',h.activity.workoutSessions7+' ครั้ง',h.activity.strengthDays7+' วันที่มีการฝึก')+stat('น้ำหนักล่าสุด',m?.weight?m.weight+' kg':'ยังไม่มีข้อมูล',m?.date?'บันทึก '+fmtDate(m.date):'เพิ่มได้ในข้อมูลร่างกาย')+'</div>'+
       '<div class="content-grid health-main-grid"><div>'+card('โครงร่างร่างกาย 2D','<div class="body-view-switch"><button type="button" data-health-side="front" class="'+(healthBodySide==='front'?'active':'')+'">ด้านหน้า</button><button type="button" data-health-side="back" class="'+(healthBodySide==='back'?'active':'')+'">ด้านหลัง</button></div><div class="health-body-stage">'+healthBodySvg()+'</div><div class="body-area-legend"><span>เลือกตำแหน่งบนร่างกายเพื่อดูข้อมูลที่เกี่ยวข้อง</span><small>สีไฮไลต์แสดงตำแหน่งที่เลือก ไม่ใช่การวินิจฉัย</small></div>')+
       card('ระบบต่าง ๆ ของร่างกาย',systems.map(([title,value,sub,note])=>'<article class="health-system-card"><div><b>'+title+'</b><strong>'+value+'</strong><small>'+sub+'</small><p>'+note+'</p></div></article>').join(''))+'</div><div>'+card('ข้อมูลของ: '+areaLabel,areaContent+'<p class="health-disclaimer">ข้อมูลในตำแหน่งนี้เป็นเพียงตัวชี้วัดที่เกี่ยวข้องจากบันทึก ไม่สามารถยืนยันความผิดปกติของอวัยวะหรือกล้ามเนื้อได้</p>')+
-      card('โภชนาการวันนี้',targetRows+'<div class="button-row"><button type="button" class="secondary-button" data-go="nutrition">ไปบันทึกอาหาร</button><button type="button" class="secondary-button" data-go="settings">ตั้งเป้าหมายโภชนาการ</button></div>')+
+      card('กราฟประเมินสุขภาพ',healthAssessmentChart(h))+card('โภชนาการวันนี้',targetRows+'<div class="button-row"><button type="button" class="secondary-button" data-go="nutrition">ไปบันทึกอาหาร</button><button type="button" class="secondary-button" data-go="settings">ตั้งเป้าหมายโภชนาการ</button></div>')+
       card('บันทึกการนอนและความพร้อม',readinessForm+'<p class="muted small-text">ระบบจะบันทึกใน readinessLogs เดิมของบัญชี ไม่สร้างตารางสุขภาพใหม่ หากกรอกเวลาเข้านอนและตื่นนอน ระบบจะคำนวณชั่วโมงนอนให้อัตโนมัติ</p>')+'</div></div>'+
       card('ข้อมูลร่างกายและกิจกรรมเพิ่มเติม','<div class="button-row"><button type="button" class="secondary-button" data-go="body">จัดการข้อมูลร่างกาย</button><button type="button" class="secondary-button" data-go="exercise">ประวัติออกกำลังกาย</button><button type="button" class="secondary-button" data-go="time">บันทึกกิจกรรมและเวลา</button></div>')+
       '<p class="health-footnote">การวิเคราะห์นี้เป็นข้อมูลเพื่อดูแลสุขภาวะ ไม่ใช่การวินิจฉัยโรค การขาดวิตามิน/แร่ธาตุ ความผิดปกติของอวัยวะ หรือภาวะทางการแพทย์ต้องอาศัยข้อมูลเฉพาะและอาจต้องตรวจโดยบุคลากรทางการแพทย์</p>';
