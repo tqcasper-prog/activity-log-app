@@ -307,7 +307,7 @@ body.lhp-reduce-motion *,body.lhp-reduce-motion *::before,body.lhp-reduce-motion
 .health-chart-value{font-size:14px;font-weight:700;margin:5px 0}
 .health-chart-track{height:10px;border-radius:99px;background:var(--bg);position:relative;overflow:hidden}
 .health-chart-track>i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--accent);z-index:1}
-.health-chart-range{position:absolute;top:0;bottom:0;background:rgba(35,132,95,.18);border-left:1px dashed #23845f;border-right:1px dashed #23845f;z-index:0}
+.health-chart-range{position:absolute;top:0;bottom:0;background:rgba(35,132,95,.18);border-left:1px dashed #23845f;border-right:1px dashed #23845f;z-index:2;pointer-events:none}
 .health-chart-track.unknown{background:repeating-linear-gradient(135deg,var(--bg),var(--bg) 5px,var(--line) 5px,var(--line) 7px)}
 .health-chart-row small,.health-chart-note{display:block;color:var(--muted);font-size:10px;line-height:1.6;margin-top:5px}
 .health-chart-note{margin:12px 0 0}
