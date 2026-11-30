@@ -52,6 +52,10 @@
   let editingReadiness = null;
   let selectedHealthArea = 'head';
   let healthBodySide = 'front';
+  let healthAiInsight = '';
+  let healthAiError = '';
+  let healthAiLoading = false;
+  let healthAiDate = '';
   let notice = '';
   const legacyCount = ['lhp_activities','lhp_logs','lhp_foods','lhp_body'].reduce((count,key) => {
     try { const value = JSON.parse(localStorage.getItem(key)); return count + (Array.isArray(value) ? value.length : value && typeof value === 'object' ? 1 : 0); } catch { return count; }
@@ -173,6 +177,35 @@
     return '<div class="health-radar-wrap"><svg class="health-radar-svg" viewBox="0 0 500 390" role="img" aria-label="กราฟเรดาร์ประเมินสุขภาพ 6 ด้าน">'+grid+spokes+plotted+dots+labels+'</svg><div class="health-radar-list">'+list+'</div></div><p class="health-chart-note">คะแนนเป็นดัชนีภาพรวมเพื่อช่วยติดตามพฤติกรรม ไม่ใช่คะแนนสุขภาพทางการแพทย์ แกนที่ไม่มีข้อมูลจะเว้นว่าง ไม่คิดเป็นศูนย์ และไม่เชื่อมปิดรูปหกเหลี่ยมเพื่อไม่ให้เข้าใจว่ามีผลประเมินแล้ว</p>';
   }
 
+  function healthAiMarkup() {
+    const current=healthAiDate===selectedDate;
+    let body='<p class="muted small-text">ให้ Gemini ช่วยอ่านข้อมูลที่บันทึก เปรียบเทียบกับเกณฑ์สุขภาวะทั่วไป และสรุปจุดเด่น จุดที่ควรใส่ใจ พร้อมคำแนะนำที่ทำได้จริง</p>';
+    if(healthAiLoading)body='<div class="health-ai-loading"><b>Gemini กำลังประเมินข้อมูลสุขภาพ…</b><small>กำลังเทียบข้อมูลที่บันทึกกับเกณฑ์อ้างอิงทั่วไป</small></div>';
+    else if(current&&healthAiInsight)body='<div class="health-ai-result">'+esc(healthAiInsight).replace(/\n/g,'<br>')+'</div>';
+    else if(current&&healthAiError)body='<div class="health-ai-error">'+esc(healthAiError)+'</div>';
+    const allowed=data.trainingProfile?.shareWithGemini!==false;
+    return '<div class="health-ai-intro"><span class="health-ai-mark">AI</span><div><b>ความคิดเห็นด้านสุขภาพจาก Gemini</b><small>ประเมินตามเกณฑ์อ้างอิงทั่วไป ไม่ใช่การวินิจฉัย</small></div></div>'+body+(!allowed?'<p class="health-ai-consent">ปิดการแชร์ข้อมูลให้ Gemini อยู่ กรุณาเปิดอนุญาตในโปรไฟล์การฝึกก่อน</p>':'')+'<div class="health-ai-actions"><button type="button" class="primary-button" id="health-ai-review" '+(healthAiLoading||!allowed?'disabled':'')+'>'+(healthAiLoading?'กำลังวิเคราะห์…':current&&healthAiInsight?'วิเคราะห์ใหม่':'ให้ AI วิเคราะห์สุขภาพ')+'</button><small>ใช้โควต้า Gemini ของบัญชี · ไม่ส่งชื่อหรือข้อมูลระบุตัวตน</small></div>';
+  }
+  async function requestHealthInsight() {
+    if(healthAiLoading)return;
+    if(data.trainingProfile?.shareWithGemini===false){healthAiError='คุณปิดการแชร์ข้อมูลให้ Gemini ไว้ กรุณาเปิดอนุญาตในโปรไฟล์การฝึกก่อน';healthAiDate=selectedDate;render();return;}
+    const date=selectedDate,h=H.analyze(data,date),readiness=h.readiness||{},latest=h.body.latest||{};
+    const shareNutrition=data.trainingProfile?.shareNutritionWithGemini===true;
+    const nutrition=shareNutrition?{calories:h.nutrition.today.calories,protein:h.nutrition.today.protein,carbs:h.nutrition.today.carbs,fat:h.nutrition.today.fat,targets:Object.fromEntries(['calories','protein','carbs','fat'].map(key=>[key,h.nutrition.targets[key]?.target||0]))}:null;
+    const review={sleepAverageHours:h.sleep.average7,sleepNights:h.sleep.days7,bmi:h.body.bmi,weightKg:latest.weight??null,heightCm:latest.height??null,strengthDays7:h.activity.strengthDays7,activityMinutes7:h.activity.movementMinutes7,waterMl:readiness.water??latest.water??null,shareNutrition,nutrition};
+    healthAiLoading=true;healthAiError='';healthAiInsight='';healthAiDate=date;render();
+    try{
+      const {data:sessionData}=await window.LHPAuth.getClient().auth.getSession();
+      const token=sessionData?.session?.access_token;
+      if(!token)throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+      const response=await fetch('/api/workout-coach',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({mode:'health_review',date,message:'ช่วยประเมินข้อมูลสุขภาพตามเกณฑ์อ้างอิงทั่วไป พร้อมจุดเด่น จุดที่ควรใส่ใจ ข้อมูลที่ยังขาด และคำแนะนำที่ทำได้จริง',healthReview:review})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||'ขอให้ Gemini วิเคราะห์ไม่สำเร็จ');
+      if(!result.reply)throw new Error('Gemini ไม่ได้ส่งความคิดเห็นกลับมา กรุณาลองใหม่');
+      healthAiInsight=result.reply;
+    }catch(error){healthAiError=String(error?.message||'เกิดข้อผิดพลาดระหว่างวิเคราะห์');}
+    finally{healthAiLoading=false;if(page==='health')render();}
+  }
   function renderHealth() {
     const h = H.analyze(data, selectedDate);
     const latest = h.readiness || {};
@@ -217,7 +250,7 @@
     return '<div class="page-title"><div><p class="eyebrow">PERSONAL HEALTH CENTER</p><h1>สุขภาพของฉัน</h1><p class="muted">ภาพรวมจากข้อมูลที่คุณบันทึกจริง · วันที่ '+fmtDate(selectedDate)+'</p></div><div class="date-control"><input type="date" id="health-date" value="'+selectedDate+'"></div></div>'+
       '<div class="stats-grid health-stats">'+stat('การนอนเฉลี่ย 7 วัน',sleepText(h.sleep.average7),h.sleep.days7+' วันที่มีข้อมูล')+stat('พลังงานวันนี้',Math.round(h.nutrition.today.calories)+' kcal',h.nutrition.today.entries+' รายการอาหาร')+stat('การฝึก 7 วัน',h.activity.workoutSessions7+' ครั้ง',h.activity.strengthDays7+' วันที่มีการฝึก')+stat('น้ำหนักล่าสุด',m?.weight?m.weight+' kg':'ยังไม่มีข้อมูล',m?.date?'บันทึก '+fmtDate(m.date):'เพิ่มได้ในข้อมูลร่างกาย')+'</div>'+
       card('กราฟเรดาร์ภาพรวม 6 ด้าน',healthRadarChart(h,latest),'health-radar-feature')+
-      '<div class="content-grid health-main-grid"><div>'+card('โครงร่างร่างกาย 2D','<div class="body-view-switch"><button type="button" data-health-side="front" class="'+(healthBodySide==='front'?'active':'')+'">ด้านหน้า</button><button type="button" data-health-side="back" class="'+(healthBodySide==='back'?'active':'')+'">ด้านหลัง</button></div><div class="health-body-stage">'+healthBodySvg()+'</div><div class="body-area-legend"><span>เลือกตำแหน่งบนร่างกายเพื่อดูข้อมูลที่เกี่ยวข้อง</span><small>สีไฮไลต์แสดงตำแหน่งที่เลือก ไม่ใช่การวินิจฉัย</small></div>')+
+      '<div class="content-grid health-main-grid"><div>'+card('ความคิดเห็นจาก AI',healthAiMarkup(),'health-ai-panel')+card('โครงร่างร่างกาย 2D','<div class="body-view-switch"><button type="button" data-health-side="front" class="'+(healthBodySide==='front'?'active':'')+'">ด้านหน้า</button><button type="button" data-health-side="back" class="'+(healthBodySide==='back'?'active':'')+'">ด้านหลัง</button></div><div class="health-body-stage">'+healthBodySvg()+'</div><div class="body-area-legend"><span>เลือกตำแหน่งบนร่างกายเพื่อดูข้อมูลที่เกี่ยวข้อง</span><small>สีไฮไลต์แสดงตำแหน่งที่เลือก ไม่ใช่การวินิจฉัย</small></div>')+
       card('ระบบต่าง ๆ ของร่างกาย',systems.map(([title,value,sub,note])=>'<article class="health-system-card"><div><b>'+title+'</b><strong>'+value+'</strong><small>'+sub+'</small><p>'+note+'</p></div></article>').join(''))+'</div><div>'+card('ข้อมูลของ: '+areaLabel,areaContent+'<p class="health-disclaimer">ข้อมูลในตำแหน่งนี้เป็นเพียงตัวชี้วัดที่เกี่ยวข้องจากบันทึก ไม่สามารถยืนยันความผิดปกติของอวัยวะหรือกล้ามเนื้อได้</p>')+
       card('กราฟประเมินสุขภาพ',healthAssessmentChart(h))+card('โภชนาการวันนี้',targetRows+'<div class="button-row"><button type="button" class="secondary-button" data-go="nutrition">ไปบันทึกอาหาร</button><button type="button" class="secondary-button" data-go="settings">ตั้งเป้าหมายโภชนาการ</button></div>')+
       card('บันทึกการนอนและความพร้อม',readinessForm+'<p class="muted small-text">ระบบจะบันทึกใน readinessLogs เดิมของบัญชี ไม่สร้างตารางสุขภาพใหม่ หากกรอกเวลาเข้านอนและตื่นนอน ระบบจะคำนวณชั่วโมงนอนให้อัตโนมัติ</p>')+'</div></div>'+
@@ -225,6 +258,7 @@
       '<p class="health-footnote">การวิเคราะห์นี้เป็นข้อมูลเพื่อดูแลสุขภาวะ ไม่ใช่การวินิจฉัยโรค การขาดวิตามิน/แร่ธาตุ ความผิดปกติของอวัยวะ หรือภาวะทางการแพทย์ต้องอาศัยข้อมูลเฉพาะและอาจต้องตรวจโดยบุคลากรทางการแพทย์</p>';
   }
   function bindHealth() {
+    $('#health-ai-review')?.addEventListener('click',requestHealthInsight);
     $('#health-date')?.addEventListener('change',e=>{selectedDate=e.target.value;render()});
     $('[data-health-side]').forEach(button=>button.addEventListener('click',()=>{healthBodySide=button.dataset.healthSide;render()}));
     $('.health-zone').forEach(zone=>{
