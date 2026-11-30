@@ -169,7 +169,7 @@
       zone.addEventListener('click',select);
       zone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}});
     });
-    $('#health-daily-form')?.addEventListener('submit',e=>{
+    $('#health-daily-form')?.addEventListener('submit',async e=>{
       e.preventDefault();
       const f=new FormData(e.currentTarget),date=String(f.get('date')||'');
       const start=String(f.get('sleepStart')||''),end=String(f.get('wakeTime')||'');
@@ -183,9 +183,11 @@
       if([sleepQuality,energy,stress].some(value=>value!==null&&(!Number.isInteger(value)||value<1||value>5))){alert('คะแนนคุณภาพการนอน พลังงาน และความเครียดต้องอยู่ระหว่าง 1–5');return;}
       const entry={...(previous||{}),id:previous?.id||uid(),date,sleep,sleepStart:start||null,wakeTime:end||null,water,sleepQuality,energy,stress,notes:String(f.get('notes')||'').trim(),createdAt:previous?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
       if(Object.values(entry).some(v=>typeof v==='number'&&(!Number.isFinite(v)||v<0)))return alert('กรุณาตรวจสอบตัวเลขที่กรอก');
+      const previousLogs=data.readinessLogs.slice();
       if(previous)data.readinessLogs=data.readinessLogs.map(x=>x.id===previous.id?entry:x);else data.readinessLogs.push(entry);
       selectedDate=date;
-      save('บันทึกข้อมูลสุขภาพประจำวันแล้ว');
+      const saved=await save('บันทึกข้อมูลสุขภาพประจำวันแล้ว');
+      if(!saved){data.readinessLogs=previousLogs;render();}
     });
   }
 
