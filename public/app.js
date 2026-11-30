@@ -49,6 +49,8 @@
   let editingMeal = null;
   let editingMeasurement = null;
   let editingReadiness = null;
+  let selectedHealthArea = 'head';
+  let healthBodySide = 'front';
   let notice = '';
   const legacyCount = ['lhp_activities','lhp_logs','lhp_foods','lhp_body'].reduce((count,key) => {
     try { const value = JSON.parse(localStorage.getItem(key)); return count + (Array.isArray(value) ? value.length : value && typeof value === 'object' ? 1 : 0); } catch { return count; }
@@ -72,7 +74,7 @@
     return saveQueue;
   }
   function nav() {
-    const items = [['overview','ภาพรวม','layout-dashboard'],['schedule','ตารางชีวิต','calendar-days'],['time','บันทึกเวลา','clock'],['exercise','ออกกำลังกาย','dumbbell'],['nutrition','โภชนาการ','utensils'],['body','ข้อมูลร่างกาย','activity'],['reports','รายงาน','chart-no-axes-combined'],['account','บัญชีของฉัน','user-round'],['settings','ตั้งค่า','settings']];
+    const items = [['overview','ภาพรวม','layout-dashboard'],['health','สุขภาพของฉัน','heart-pulse'],['schedule','ตารางชีวิต','calendar-days'],['time','บันทึกเวลา','clock'],['exercise','ออกกำลังกาย','dumbbell'],['nutrition','โภชนาการ','utensils'],['body','ข้อมูลร่างกาย','activity'],['reports','รายงาน','chart-no-axes-combined'],['account','บัญชีของฉัน','user-round'],['settings','ตั้งค่า','settings']];
     $('#nav').innerHTML = items.map(([id,label]) => '<button type="button" class="nav-item '+(page===id?'active':'')+'" data-page="'+id+'">'+label+'</button>').join('');
   }
   function header() {
@@ -93,6 +95,93 @@
   function card(title, body, extra='') { return '<section class="panel '+extra+'"><div class="panel-heading"><h2>'+title+'</h2></div>'+body+'</section>'; }
   function stat(label,value,sub='') { return '<article class="stat-card"><span>'+label+'</span><strong>'+value+'</strong><small>'+sub+'</small></article>'; }
   function formField(label, input) { return '<label>'+label+input+'</label>'; }
+
+  const healthAreas = [
+    ['head','ศีรษะ'],['chest','หน้าอก'],['abdomen','หน้าท้อง'],['leftArm','แขนซ้าย'],['rightArm','แขนขวา'],
+    ['back','แผ่นหลัง'],['hips','สะโพก'],['leftLeg','ขาซ้าย'],['rightLeg','ขาขวา']
+  ];
+  function healthBodySvg() {
+    const front = healthBodySide === 'front';
+    const zones = front
+      ? [['head',130,48],['chest',130,130],['abdomen',130,190],['leftArm',62,155],['rightArm',198,155],['hips',130,245],['leftLeg',105,345],['rightLeg',155,345]]
+      : [['head',130,48],['back',130,155],['leftArm',62,155],['rightArm',198,155],['hips',130,245],['leftLeg',105,345],['rightLeg',155,345]];
+    const figure = '<g class="health-silhouette"><circle cx="130" cy="48" r="27"/><path d="M115 76 L145 76 L151 101 Q170 103 181 115 L173 226 Q163 242 145 247 L115 247 Q97 242 87 226 L79 115 Q90 103 109 101 Z"/><path d="M83 111 Q67 108 58 125 L35 220 Q31 237 44 241 Q57 245 63 228 L94 151 Z"/><path d="M177 111 Q193 108 202 125 L225 220 Q229 237 216 241 Q203 245 197 228 L166 151 Z"/><path d="M99 238 Q130 250 161 238 L158 275 L151 389 Q149 407 135 407 Q121 407 119 389 L112 275 Z"/><path d="M112 270 L119 390 Q120 407 105 407 Q91 407 90 389 L87 274 Z" transform="translate(0 0)"/><path d="M148 270 L141 390 Q140 407 155 407 Q169 407 170 389 L173 274 Z"/><path d="M91 389 Q103 397 119 390 L118 423 Q115 437 96 437 L77 437 Q72 433 79 424 Z"/><path d="M141 390 Q157 397 169 389 L181 424 Q188 433 183 437 L164 437 Q145 437 142 423 Z"/></g>';
+    const marks = zones.map(([id,x,y]) => '<g class="health-zone '+(selectedHealthArea===id?'selected':'')+'" data-body-area="'+id+'" role="button" tabindex="0" aria-label="เลือก'+(healthAreas.find(a=>a[0]===id)?.[1]||id)+'"><circle cx="'+x+'" cy="'+y+'" r="'+(id==='head'?18:22)+'"/><circle class="health-zone-core" cx="'+x+'" cy="'+y+'" r="5"/></g>').join('');
+    const backDetail = front ? '<path class="body-detail" d="M104 119 Q130 133 156 119 M103 181 Q130 192 157 181"/>' : '<path class="body-detail" d="M130 111 L130 232 M101 127 Q130 144 159 127 M102 183 Q130 199 158 183"/>';
+    return '<svg class="health-human-svg" viewBox="0 0 260 465" role="img" aria-label="โครงร่างมนุษย์สีขาว มุมมอง'+(front?'ด้านหน้า':'ด้านหลัง')+'">'+figure+backDetail+marks+'</svg>';
+  }
+  function renderHealth() {
+    const h = H.analyze(data, selectedDate);
+    const latest = h.readiness || {};
+    const areaLabel = healthAreas.find(x=>x[0]===selectedHealthArea)?.[1] || 'ร่างกาย';
+    const sleepText = value => value===null||value===undefined ? 'ยังไม่มีข้อมูล' : Number(value).toLocaleString('th-TH',{maximumFractionDigits:1})+' ชม.';
+    const metric = (label,value,note='') => '<div class="health-metric"><span>'+label+'</span><b>'+value+'</b><small>'+note+'</small></div>';
+    const targetRows = Object.entries({calories:['พลังงาน','kcal'],protein:['โปรตีน','g'],carbs:['คาร์โบไฮเดรต','g'],fat:['ไขมัน','g']}).map(([key,meta])=>{
+      const t=h.nutrition.targets[key];
+      if(!t)return '<div class="health-target-row"><span>'+meta[0]+'</span><b>ยังไม่ได้ตั้งเป้าหมาย</b><small>ตั้งค่าได้ในเมนูตั้งค่าเว็บไซต์</small></div>';
+      const ratio=Math.max(0,Math.min(100,t.ratio*100));
+      const state=t.ratio<.8?'ต่ำกว่าเป้าหมายที่ตั้งไว้':t.ratio>1.2?'สูงกว่าเป้าหมายที่ตั้งไว้':'ใกล้เป้าหมาย';
+      return '<div class="health-target-row"><div><span>'+meta[0]+'</span><b>'+Math.round(t.actual).toLocaleString('th-TH')+' / '+t.target.toLocaleString('th-TH')+' '+meta[1]+'</b></div><div class="health-progress"><i style="width:'+ratio+'%"></i></div><small>'+state+' · คำนวณจากรายการที่บันทึกแล้ว</small></div>';
+    }).join('');
+    const m=h.body.latest;
+    let areaContent='';
+    if(selectedHealthArea==='head') areaContent=metric('เฉลี่ยการนอน 7 วัน',sleepText(h.sleep.average7),'อิงจากบันทึกการนอนที่มี')+metric('พลังงานวันนี้',latest.energy?latest.energy+'/5':'ยังไม่มีข้อมูล','ค่าประเมินตนเอง');
+    else if(selectedHealthArea==='chest') areaContent=metric('ชีพจรขณะพัก',m?.restingHeartRate?m.restingHeartRate+' ครั้ง/นาที':'ยังไม่มีข้อมูล','ค่าที่กรอกเอง ไม่ใช่การประเมินโรคหัวใจ')+metric('เวลาออกกำลังกาย 7 วัน',h.activity.movementMinutes7+' นาที','เวลาที่บันทึก ไม่ทราบระดับความหนัก');
+    else if(selectedHealthArea==='abdomen') areaContent=metric('พลังงานวันนี้',Math.round(h.nutrition.today.calories)+' kcal',h.nutrition.today.entries+' รายการอาหาร')+metric('โปรตีนวันนี้',h.nutrition.today.protein.toFixed(1)+' g','อิงจากอาหารที่บันทึก');
+    else if(selectedHealthArea==='back') areaContent=metric('ข้อมูลเฉพาะแผ่นหลัง','ยังไม่มีข้อมูล','ยังไม่มีการวัดท่าทางหรืออาการเฉพาะจุด');
+    else if(selectedHealthArea==='hips') areaContent=metric('ข้อมูลเฉพาะสะโพก','ยังไม่มีข้อมูล','ยังไม่มีการวัดช่วงการเคลื่อนไหวหรืออาการเฉพาะจุด');
+    else areaContent=metric('จำนวนวันที่มีบันทึกการฝึก',h.activity.strengthDays7+' วัน','ในช่วง 7 วันที่เลือก')+metric('จำนวนครั้งที่บันทึก',h.activity.workoutSessions7+' ครั้ง','ไม่ใช่การวัดกำลังกล้ามเนื้อเฉพาะจุด');
+    const systems = [
+      ['ระบบประสาทและการนอน',sleepText(h.sleep.average7),'เฉลี่ยจาก '+h.sleep.days7+' วันที่มีข้อมูล','การนอนและความเครียดเป็นข้อมูลที่ผู้ใช้บันทึก ไม่ใช่ผลตรวจระบบประสาท'],
+      ['หัวใจและการไหลเวียน',m?.restingHeartRate?m.restingHeartRate+' ครั้ง/นาที':'ยังไม่มีชีพจรพัก',h.activity.movementMinutes7+' นาทีออกกำลังกายที่บันทึกใน 7 วัน','ไม่มีข้อมูลความดันหรือผลตรวจหัวใจ จึงประเมินสุขภาพหัวใจไม่ได้'],
+      ['กล้ามเนื้อและกระดูก',h.activity.strengthDays7+' วันฝึก',h.activity.workoutSessions7+' รายการฝึกใน 7 วัน','ยังไม่มีข้อมูลความแข็งแรงหรือมวลกระดูกโดยตรง'],
+      ['โภชนาการและการย่อยอาหาร',h.nutrition.today.entries+' รายการอาหาร',Math.round(h.nutrition.today.calories)+' kcal ที่บันทึกวันนี้','ยังไม่มีข้อมูลใยอาหาร วิตามิน แร่ธาตุ หรืออาการทางเดินอาหารครบถ้วน'],
+      ['น้ำหนักและการเผาผลาญ',h.body.bmi?('BMI '+h.body.bmi.toFixed(1)):'ยังคำนวณ BMI ไม่ได้',m?.weight?('น้ำหนัก '+m.weight+' kg'):'ยังไม่มีน้ำหนักล่าสุด','BMI เป็นเพียงตัวชี้วัดคัดกรอง ไม่ใช่ผลตรวจระบบเผาผลาญ']
+    ];
+    const readinessForm = '<form id="health-daily-form" class="form-grid health-entry-form">'+
+      formField('วันที่บันทึก','<input type="date" name="date" value="'+selectedDate+'" required>')+
+      formField('เวลาเข้านอน','<input type="time" name="sleepStart" value="'+esc(latest.sleepStart||'')+'">')+
+      formField('เวลาตื่นนอน','<input type="time" name="wakeTime" value="'+esc(latest.wakeTime||'')+'">')+
+      formField('ปริมาณน้ำดื่ม (มล.)','<input type="number" name="water" min="0" max="10000" step="50" value="'+esc(latest.water??'')+'" placeholder="เช่น 2000">')+
+      formField('คุณภาพการนอน (1–5)','<select name="sleepQuality"><option value="">ยังไม่ระบุ</option>'+[1,2,3,4,5].map(n=>'<option value="'+n+'" '+(Number(latest.sleepQuality)===n?'selected':'')+'>'+n+(n===1?' · แย่มาก':n===5?' · ดีมาก':'')+'</option>').join('')+'</select>')+
+      formField('พลังงานระหว่างวัน (1–5)','<select name="energy"><option value="">ยังไม่ระบุ</option>'+[1,2,3,4,5].map(n=>'<option value="'+n+'" '+(Number(latest.energy)===n?'selected':'')+'>'+n+'</option>').join('')+'</select>')+
+      formField('ความเครียด (1–5)','<select name="stress"><option value="">ยังไม่ระบุ</option>'+[1,2,3,4,5].map(n=>'<option value="'+n+'" '+(Number(latest.stress)===n?'selected':'')+'>'+n+'</option>').join('')+'</select>')+
+      formField('หมายเหตุ (ไม่บังคับ)','<input name="notes" maxlength="300" value="'+esc(latest.notes||'')+'" placeholder="เช่น ตื่นกลางดึก รู้สึกสดชื่น">')+
+      '<div class="form-actions"><button class="primary-button" type="submit">บันทึกข้อมูลประจำวัน</button></div></form>';
+    return '<div class="page-title"><div><p class="eyebrow">PERSONAL HEALTH CENTER</p><h1>สุขภาพของฉัน</h1><p class="muted">ภาพรวมจากข้อมูลที่คุณบันทึกจริง · วันที่ '+fmtDate(selectedDate)+'</p></div><div class="date-control"><input type="date" id="health-date" value="'+selectedDate+'"></div></div>'+
+      '<div class="stats-grid health-stats">'+stat('การนอนเฉลี่ย 7 วัน',sleepText(h.sleep.average7),h.sleep.days7+' วันที่มีข้อมูล')+stat('พลังงานวันนี้',Math.round(h.nutrition.today.calories)+' kcal',h.nutrition.today.entries+' รายการอาหาร')+stat('การฝึก 7 วัน',h.activity.workoutSessions7+' ครั้ง',h.activity.strengthDays7+' วันที่มีการฝึก')+stat('น้ำหนักล่าสุด',m?.weight?m.weight+' kg':'ยังไม่มีข้อมูล',m?.date?'บันทึก '+fmtDate(m.date):'เพิ่มได้ในข้อมูลร่างกาย')+'</div>'+
+      '<div class="content-grid health-main-grid"><div>'+card('โครงร่างร่างกาย 2D','<div class="body-view-switch"><button type="button" data-health-side="front" class="'+(healthBodySide==='front'?'active':'')+'">ด้านหน้า</button><button type="button" data-health-side="back" class="'+(healthBodySide==='back'?'active':'')+'">ด้านหลัง</button></div><div class="health-body-stage">'+healthBodySvg()+'</div><div class="body-area-legend"><span>เลือกตำแหน่งบนร่างกายเพื่อดูข้อมูลที่เกี่ยวข้อง</span><small>สีไฮไลต์แสดงตำแหน่งที่เลือก ไม่ใช่การวินิจฉัย</small></div>')+
+      card('ระบบต่าง ๆ ของร่างกาย',systems.map(([title,value,sub,note])=>'<article class="health-system-card"><div><b>'+title+'</b><strong>'+value+'</strong><small>'+sub+'</small><p>'+note+'</p></div></article>').join(''))+'</div><div>'+card('ข้อมูลของ: '+areaLabel,areaContent+'<p class="health-disclaimer">ข้อมูลในตำแหน่งนี้เป็นเพียงตัวชี้วัดที่เกี่ยวข้องจากบันทึก ไม่สามารถยืนยันความผิดปกติของอวัยวะหรือกล้ามเนื้อได้</p>')+
+      card('โภชนาการวันนี้',targetRows+'<div class="button-row"><button type="button" class="secondary-button" data-go="nutrition">ไปบันทึกอาหาร</button><button type="button" class="secondary-button" data-go="settings">ตั้งเป้าหมายโภชนาการ</button></div>')+
+      card('บันทึกการนอนและความพร้อม',readinessForm+'<p class="muted small-text">ระบบจะบันทึกใน readinessLogs เดิมของบัญชี ไม่สร้างตารางสุขภาพใหม่ หากกรอกเวลาเข้านอนและตื่นนอน ระบบจะคำนวณชั่วโมงนอนให้อัตโนมัติ</p>')+'</div></div>'+
+      card('ข้อมูลร่างกายและกิจกรรมเพิ่มเติม','<div class="button-row"><button type="button" class="secondary-button" data-go="body">จัดการข้อมูลร่างกาย</button><button type="button" class="secondary-button" data-go="exercise">ประวัติออกกำลังกาย</button><button type="button" class="secondary-button" data-go="time">บันทึกกิจกรรมและเวลา</button></div>')+
+      '<p class="health-footnote">การวิเคราะห์นี้เป็นข้อมูลเพื่อดูแลสุขภาวะ ไม่ใช่การวินิจฉัยโรค การขาดวิตามิน/แร่ธาตุ ความผิดปกติของอวัยวะ หรือภาวะทางการแพทย์ต้องอาศัยข้อมูลเฉพาะและอาจต้องตรวจโดยบุคลากรทางการแพทย์</p>';
+  }
+  function bindHealth() {
+    $('#health-date')?.addEventListener('change',e=>{selectedDate=e.target.value;render()});
+    $('[data-health-side]').forEach(button=>button.addEventListener('click',()=>{healthBodySide=button.dataset.healthSide;render()}));
+    $('.health-zone').forEach(zone=>{
+      const select=()=>{selectedHealthArea=zone.dataset.bodyArea;render()};
+      zone.addEventListener('click',select);
+      zone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}});
+    });
+    $('#health-daily-form')?.addEventListener('submit',e=>{
+      e.preventDefault();
+      const f=new FormData(e.currentTarget),date=String(f.get('date')||'');
+      const start=String(f.get('sleepStart')||''),end=String(f.get('wakeTime')||'');
+      if(Boolean(start)!==Boolean(end)){alert('กรุณากรอกเวลาเข้านอนและเวลาตื่นนอนให้ครบทั้งคู่');return;}
+      const previous=[...(data.readinessLogs||[])].filter(x=>x.date===date).sort((a,b)=>(Date.parse(b.updatedAt||b.createdAt||0)||0)-(Date.parse(a.updatedAt||a.createdAt||0)||0))[0];
+      const sleep=start&&end?H.sleepDuration(start,end):(previous?.sleep??null);
+      if(start&&end&&sleep===null){alert('รูปแบบเวลาไม่ถูกต้อง');return;}
+      const optional=key=>f.get(key)===''?null:Number(f.get(key));
+      const entry={...(previous||{}),id:previous?.id||uid(),date,sleep,sleepStart:start||null,wakeTime:end||null,water:optional('water'),sleepQuality:optional('sleepQuality'),energy:optional('energy'),stress:optional('stress'),notes:String(f.get('notes')||'').trim(),createdAt:previous?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+      if(Object.values(entry).some(v=>typeof v==='number'&&(!Number.isFinite(v)||v<0)))return alert('กรุณาตรวจสอบตัวเลขที่กรอก');
+      if(previous)data.readinessLogs=data.readinessLogs.map(x=>x.id===previous.id?entry:x);else data.readinessLogs.push(entry);
+      selectedDate=date;
+      save('บันทึกข้อมูลสุขภาพประจำวันแล้ว');
+    });
+  }
+
   function renderOverview() {
     const acts = activityList(selectedDate);
     const logs = D.sumTimeLogs(data.timeLogs,{start:selectedDate,end:selectedDate});
@@ -372,9 +461,10 @@
   }
   function render() {
     nav(); header();
-    const pages={overview:renderOverview,schedule:renderSchedule,time:renderTime,exercise:renderExercise,nutrition:renderNutrition,body:renderBody,reports:renderReports,account:renderAccount,settings:renderSettings};
+    const pages={overview:renderOverview,health:renderHealth,schedule:renderSchedule,time:renderTime,exercise:renderExercise,nutrition:renderNutrition,body:renderBody,reports:renderReports,account:renderAccount,settings:renderSettings};
     $('#view').innerHTML=(pages[page]||renderOverview)();
     if(page==='exercise') loadExerciseMedia($('#view'));
+    if (page==='health') bindHealth();
     if (page==='schedule') bindSchedule();
     if (page==='time') bindTime();
     if (page==='exercise') bindExercise();
