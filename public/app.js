@@ -141,6 +141,7 @@
       ['การดื่มน้ำ',latest.water!=null?latest.water+' มล.':'ยังไม่มีข้อมูล','ข้อมูลที่บันทึกในวันที่เลือก','ไม่มีเป้าหมายเฉพาะบุคคล จึงไม่ตัดสินว่าดื่มน้ำน้อยหรือมาก'],
       ['ระบบหายใจและภูมิคุ้มกัน','ยังไม่มีข้อมูลเฉพาะ','ไม่มีค่าที่ใช้ประเมินโดยตรง','ไม่สามารถประเมินการทำงานของปอดหรือภูมิคุ้มกันจากบันทึกกิจวัตรได้']
     ];
+    const sleepInsight = h.sleep.days7<3 ? 'มีข้อมูลการนอนน้อยกว่า 3 คืน จึงยังสรุปแนวโน้มไม่ได้' : h.sleep.average7<7 ? 'ค่าเฉลี่ยที่บันทึกต่ำกว่า 7 ชั่วโมงต่อคืน ควรลองติดตามเวลาเข้านอนและตื่นนอนต่อเนื่อง' : 'ค่าเฉลี่ยที่บันทึกอยู่ที่ 7 ชั่วโมงขึ้นไปต่อคืน';
     const readinessForm = '<form id="health-daily-form" class="form-grid health-entry-form">'+
       formField('วันที่บันทึก','<input type="date" name="date" value="'+selectedDate+'" required>')+
       formField('เวลาเข้านอน','<input type="time" name="sleepStart" value="'+esc(latest.sleepStart||'')+'">')+
@@ -177,7 +178,10 @@
       const sleep=start&&end?H.sleepDuration(start,end):(previous?.sleep??null);
       if(start&&end&&sleep===null){alert('รูปแบบเวลาไม่ถูกต้อง');return;}
       const optional=key=>f.get(key)===''?null:Number(f.get(key));
-      const entry={...(previous||{}),id:previous?.id||uid(),date,sleep,sleepStart:start||null,wakeTime:end||null,water:optional('water'),sleepQuality:optional('sleepQuality'),energy:optional('energy'),stress:optional('stress'),notes:String(f.get('notes')||'').trim(),createdAt:previous?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+      const water=optional('water'),sleepQuality=optional('sleepQuality'),energy=optional('energy'),stress=optional('stress');
+      if(water!==null&&water>10000){alert('ปริมาณน้ำดื่มต้องไม่เกิน 10,000 มล. ต่อรายการ');return;}
+      if([sleepQuality,energy,stress].some(value=>value!==null&&(!Number.isInteger(value)||value<1||value>5))){alert('คะแนนคุณภาพการนอน พลังงาน และความเครียดต้องอยู่ระหว่าง 1–5');return;}
+      const entry={...(previous||{}),id:previous?.id||uid(),date,sleep,sleepStart:start||null,wakeTime:end||null,water,sleepQuality,energy,stress,notes:String(f.get('notes')||'').trim(),createdAt:previous?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
       if(Object.values(entry).some(v=>typeof v==='number'&&(!Number.isFinite(v)||v<0)))return alert('กรุณาตรวจสอบตัวเลขที่กรอก');
       if(previous)data.readinessLogs=data.readinessLogs.map(x=>x.id===previous.id?entry:x);else data.readinessLogs.push(entry);
       selectedDate=date;
