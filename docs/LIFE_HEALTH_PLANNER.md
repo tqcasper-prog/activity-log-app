@@ -360,3 +360,11 @@ No new Supabase table, migration, paid service, or external AI call is required 
 - [ ] Expand data-entry options for activity type/intensity and optional clinical measurements only if the user explicitly requests them.
 
 The feature is an informational wellness aid and is not a substitute for clinical assessment. Missing measurements must remain labelled as unknown, never as a confirmed health problem.
+
+
+### Personal Health Center — reference-range charts (2026-11-30)
+
+- Added a chart-based assessment panel to the Health page. It classifies sleep against the general adult 7–9 hour reference and BMI against the general adult screening range 18.5–24.9; values outside those ranges are labelled below/above reference, not as diagnoses.
+- Nutrition rows compare recorded daily calories, protein, carbohydrates, and fat only against targets the user has configured. They are explicitly described as personal-goal comparisons, not universal clinical standards.
+- Activity duration and hydration are displayed as recorded values but remain “not assessed” because the existing records do not consistently include intensity or an individualized hydration target.
+- Missing data and insufficient sleep records remain “not assessed”; they are never silently treated as normal or deficient.
