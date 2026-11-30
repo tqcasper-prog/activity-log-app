@@ -314,10 +314,14 @@
   async function saveCloudData(snapshot) {
     await ready;
     const user=await userReady;
-    try { localStorage.setItem('lhp_backup_user_'+user.id,JSON.stringify(snapshot)); } catch {}
-    const {error}=await client.from('user_app_data').upsert({user_id:user.id,data:snapshot,schema_version:2,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+    if(!user?.id)throw new Error('ไม่พบผู้ใช้ที่เข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่');
+    const {data:saved,error}=await client.from('user_app_data')
+      .upsert({user_id:user.id,data:snapshot,schema_version:2,updated_at:new Date().toISOString()},{onConflict:'user_id'})
+      .select('user_id,updated_at').single();
     if(error)throw error;
-    return {source:'supabase',fallback:false};
+    if(!saved?.user_id||saved.user_id!==user.id)throw new Error('ฐานข้อมูลไม่ได้ยืนยันการบันทึกข้อมูลของบัญชีนี้');
+    try { localStorage.setItem('lhp_backup_user_'+user.id,JSON.stringify(snapshot)); } catch {}
+    return {source:'supabase',fallback:false,verified:true,updatedAt:saved.updated_at};
   }
 
   const authApi={
