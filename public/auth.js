@@ -311,7 +311,7 @@
   async function loadCloudData(key) {
     await ready;
     const user=await userReady;
-    const {data,error}=await client.from('user_app_data').select('data,schema_version').eq('user_id',user.id).maybeSingle();
+    const {data,error}=await withTimeout(client.from('user_app_data').select('data,schema_version').eq('user_id',user.id).maybeSingle(),15000,'การโหลดข้อมูลบัญชี');
     if(error)throw error;
     if(data?.data)return {data:data.data,source:'supabase',migrated:false};
     let local=null;
@@ -328,9 +328,9 @@
     await ready;
     const user=await userReady;
     if(!user?.id)throw new Error('ไม่พบผู้ใช้ที่เข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่');
-    const {data:saved,error}=await client.from('user_app_data')
+    const {data:saved,error}=await withTimeout(client.from('user_app_data')
       .upsert({user_id:user.id,data:snapshot,schema_version:2,updated_at:new Date().toISOString()},{onConflict:'user_id'})
-      .select('user_id,updated_at').single();
+      .select('user_id,updated_at').single(),15000,'การบันทึกข้อมูลบัญชี');
     if(error)throw error;
     if(!saved?.user_id||saved.user_id!==user.id)throw new Error('ฐานข้อมูลไม่ได้ยืนยันการบันทึกข้อมูลของบัญชีนี้');
     try { localStorage.setItem('lhp_backup_user_'+user.id,JSON.stringify(snapshot)); } catch {}
