@@ -337,14 +337,25 @@
       }
     }
     let local=null;
-    try { local=await originalStorage().load(key); } catch {}
+    try {
+      local=await withTimeout(originalStorage().load(key),8000,'การตรวจสอบข้อมูลสำรองในอุปกรณ์');
+    } catch(storageError) {
+      // IndexedDB can remain pending in a blocked browser tab. Fall back to the
+      // synchronous legacy localStorage copy rather than freezing the whole app.
+      try {
+        const raw=localStorage.getItem(key);
+        const legacy=raw?JSON.parse(raw):null;
+        if(legacy?.version===2)local={data:legacy,source:'localstorage',warning:storageError.message};
+      } catch {}
+      console.warn('ตรวจสอบ IndexedDB ไม่สำเร็จ ใช้การตรวจสอบสำรองแทน',storageError?.message||storageError);
+    }
     let initial=local?.data||null;
     if(initial && confirm('พบข้อมูลเดิมในอุปกรณ์นี้ ต้องการนำเข้าข้อมูลเดิมเข้าบัญชีนี้หรือไม่? ต้นฉบับในอุปกรณ์จะไม่ถูกลบ')) {
       const {error:saveError}=await client.from('user_app_data').upsert({user_id:user.id,data:initial,schema_version:2,updated_at:new Date().toISOString()},{onConflict:'user_id'});
       if(saveError)throw saveError;
       return {data:initial,source:'supabase',migrated:true};
     }
-    return {data:null,source:'supabase',migrated:false};
+    return {data:null,source:'supabase',migrated:false,empty:true};
   }
   async function saveCloudData(snapshot) {
     await ready;
