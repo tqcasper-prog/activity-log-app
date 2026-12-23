@@ -416,7 +416,7 @@
       const {data:sessionData}=await window.LHPAuth.getClient().auth.getSession();
       if(!sessionData?.session?.access_token) throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
       const requestController=new AbortController();
-      const requestTimer=setTimeout(()=>requestController.abort(),80000);
+      const requestTimer=setTimeout(()=>requestController.abort(),105000);
       let response;
       try { response=await fetch('/api/workout-coach',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+sessionData.session.access_token},body:JSON.stringify(payload),signal:requestController.signal}); }
       catch(error) { if(error?.name==='AbortError') throw new Error('ระบบใช้เวลาคิดนานเกินกำหนด กรุณาลองส่งอีกครั้ง'); throw error; }
