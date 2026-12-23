@@ -70,8 +70,8 @@
     }
     const shell=$('.app-shell'); if(shell) shell.style.display='none';
     styleAndGate();
-    // Release app startup waiters when there is no active session.
-    resolveUser(null);
+    // Keep the user-ready promise pending until a real authenticated user exists.
+    // Resolving it with null here permanently poisons later login/data-load flows.
   }
   async function recordLoginEvent(eventType) {
     if (!currentUser) return;
