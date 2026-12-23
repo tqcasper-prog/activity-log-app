@@ -6,6 +6,7 @@
   let currentUser = null;
   let profile = null;
   let pendingConfirmationEmail = '';
+  let passwordRecoveryPending = false;
   let resolveReady;
   const ready = new Promise(resolve => { resolveReady = resolve; });
   let resolveUser;
@@ -130,7 +131,7 @@
   }
   async function forgot(email) {
     if(!email) throw new Error('กรุณากรอกอีเมลก่อน');
-    const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
+    const {error}=await withTimeout(client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/'}),15000,'การส่งอีเมลตั้งรหัสผ่าน');
     if(error) throw error;
     message('ส่งลิงก์ตั้งรหัสผ่านไปยังอีเมลแล้ว หากไม่พบให้ตรวจสอบจดหมายขยะ',true);
   }
@@ -142,10 +143,17 @@
       if(password.length<8){message('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร');return;}
       if(password!==confirmPassword){message('รหัสผ่านทั้งสองช่องไม่ตรงกัน');return;}
       const button=event.currentTarget.querySelector('button');button.disabled=true;message('กำลังบันทึกรหัสผ่าน…',true);
-      const {error}=await client.auth.updateUser({password});
-      if(error){message(error.message);button.disabled=false;return;}
-      message('เปลี่ยนรหัสผ่านสำเร็จ กำลังกลับไปหน้าเข้าสู่ระบบ',true);
-      await client.auth.signOut();location.hash='';location.reload();
+      try {
+        const {error}=await withTimeout(client.auth.updateUser({password}),15000,'การเปลี่ยนรหัสผ่าน');
+        if(error)throw error;
+        message('เปลี่ยนรหัสผ่านสำเร็จ กำลังกลับไปหน้าเข้าสู่ระบบ',true);
+        await client.auth.signOut();
+        history.replaceState(null,'',location.pathname+location.search);
+        location.reload();
+      } catch(error) {
+        message(error.message||'เปลี่ยนรหัสผ่านไม่สำเร็จ กรุณาเปิดลิงก์จากอีเมลฉบับล่าสุดอีกครั้ง');
+        button.disabled=false;
+      }
     });
   }
   function bindAuthForm() {
@@ -273,20 +281,25 @@
         persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,
         storage:authStorage,storageKey:authStorageKey
       }});
+      // Subscribe before getSession(): Supabase may emit PASSWORD_RECOVERY while
+      // processing the callback URL, so registering afterward can miss the event.
+      client.auth.onAuthStateChange((event,session)=>{
+        if(event==='PASSWORD_RECOVERY'){
+          passwordRecoveryPending=true;
+          showRecoveryForm();
+        }
+        if(event==='SIGNED_OUT'){currentUser=null;profile=null;}
+      });
       bindAuthForm();
       const {data,error}=await withTimeout(client.auth.getSession(),10000,'การตรวจสอบเซสชัน');
       if(error)throw error;
       const hashParams=new URLSearchParams(location.hash.slice(1));
-      const recoveryFlow=hashParams.get('type')==='recovery';
-      const authError=hashParams.get('error_description')||hashParams.get('error');
+      const queryParams=new URLSearchParams(location.search);
+      const recoveryFlow=hashParams.get('type')==='recovery'||queryParams.get('type')==='recovery'||passwordRecoveryPending;
+      const authError=hashParams.get('error_description')||hashParams.get('error')||queryParams.get('error_description')||queryParams.get('error');
       if(recoveryFlow) showRecoveryForm();
       else if(data.session)await setUser(data.session.user);
       else {setUser(null); if(authError) message('ลิงก์ยืนยันไม่สำเร็จหรือหมดอายุ กรุณาขอลิงก์ยืนยันฉบับใหม่');}
-      client.auth.onAuthStateChange((event,session)=>{
-        // Sign-in is finalized by login(); avoid duplicate profile fetches from SIGNED_IN.
-        if(event==='PASSWORD_RECOVERY'){showRecoveryForm();}
-        if(event==='SIGNED_OUT'){currentUser=null;profile=null;}
-      });
       resolveReady({client,user:currentUser,profile});
     } catch(error) {
       styleAndGate(); message(error.message||'เริ่มระบบสมาชิกไม่สำเร็จ');
