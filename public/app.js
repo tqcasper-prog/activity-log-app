@@ -91,7 +91,7 @@
   function header() {
     $('#today-label') && ($('#today-label').textContent = fmtDate(selectedDate));
     $('#global-date').value = selectedDate;
-    $('#status').textContent = 'ซิงก์ข้อมูลบัญชี';
+    $('#sync-account-button').textContent = 'ซิงก์ข้อมูลบัญชี';
     $('#notice').textContent = notice;
   }
   function activityList(date) {
@@ -706,7 +706,7 @@
     const originalLabel='ซิงค์ข้อมูลบัญชี';
     button.disabled=true;
     button.textContent='กำลังซิงค์…';
-    $('#status').textContent='กำลังซิงค์ข้อมูล…';
+    $('#sync-account-button').textContent='กำลังซิงค์ข้อมูล…';
     try {
       const saved=await Promise.race([saveQueue,new Promise((_,reject)=>setTimeout(()=>reject(new Error('การรอบันทึกข้อมูลนานเกินกำหนด กรุณาลองใหม่อีกครั้ง')),18000))]);
       if(saved===false)throw new Error('มีรายการที่บันทึกไม่สำเร็จ กรุณาตรวจสอบข้อความแจ้งเตือนก่อนซิงค์ใหม่');
@@ -716,11 +716,11 @@
       applySitePreferences();
       notice=loaded.migrated?'นำเข้าข้อมูลเดิมเข้าบัญชีนี้แล้ว':'ซิงค์ข้อมูลล่าสุดจากบัญชีสำเร็จ';
       render();
-      $('#status').textContent='ซิงค์แล้ว';
+      $('#sync-account-button').textContent='ซิงค์แล้ว';
     } catch(error) {
       notice='ซิงค์ข้อมูลไม่สำเร็จ: '+String(error?.message||'ไม่ทราบสาเหตุ');
       $('#notice').textContent=notice;
-      $('#status').textContent='ซิงค์ไม่สำเร็จ';
+      $('#sync-account-button').textContent='ซิงค์ไม่สำเร็จ';
       console.error('ซิงค์ข้อมูลบัญชีไม่สำเร็จ',error);
       alert(notice);
     } finally {
@@ -737,7 +737,7 @@
       if(authState?.error)throw authState.error;
       const user=window.LHPAuth.getUser();
       if(!user?.id) {
-        $('#status').textContent='กรุณาเข้าสู่ระบบ';
+        $('#sync-account-button').textContent='กรุณาเข้าสู่ระบบ';
         return;
       }
       const loaded=await Promise.race([window.LHPAuth.loadData(KEY),new Promise((_,reject)=>setTimeout(()=>reject(new Error('โหลดข้อมูลบัญชีเกินเวลาที่กำหนด กรุณากดลองโหลดอีกครั้ง')),35000))]);
@@ -746,12 +746,12 @@
       applySitePreferences();
       notice=loaded.migrated?'กู้คืนข้อมูลสำรองของบัญชีนี้แล้ว':loaded.empty?'บัญชีนี้ยังไม่มีข้อมูลบนคลาวด์ หากเคยบันทึกข้อมูลไว้ในบัญชีอื่น กรุณาออกจากระบบแล้วเข้าสู่บัญชีเดิม ข้อมูลของบัญชีเดิมยังไม่ถูกลบ':'';
       render();
-      $('#status').textContent='โหลดข้อมูลแล้ว';
+      $('#sync-account-button').textContent='โหลดข้อมูลแล้ว';
     } catch(error) {
       console.error('เปิดระบบจัดเก็บข้อมูลบนคลาวด์ไม่สำเร็จ',error);
       notice='โหลดข้อมูลบัญชีไม่สำเร็จ: '+String(error?.message||'ไม่ทราบสาเหตุ');
       $('#nav').innerHTML='';
-      $('#status').textContent='โหลดข้อมูลไม่สำเร็จ';
+      $('#sync-account-button').textContent='โหลดข้อมูลไม่สำเร็จ';
       $('#notice').textContent=notice;
       $('#view').innerHTML='<section class="panel"><h2>ยังโหลดข้อมูลบัญชีไม่ได้</h2><p class="muted">'+esc(notice)+'</p><p class="muted">ข้อมูลเดิมยังไม่ถูกลบ และระบบจะไม่บันทึกข้อมูลว่างทับฐานข้อมูล</p><button type="button" class="primary-button" id="retry-cloud-load">ลองโหลดอีกครั้ง</button></section>';
       $('#retry-cloud-load')?.addEventListener('click',initializeStorage);
