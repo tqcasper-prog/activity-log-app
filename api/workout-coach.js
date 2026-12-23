@@ -71,7 +71,7 @@ function allowRequest(ip) {
   if(!current || now-current.start>=WINDOW_MS) { requestCounts.set(ip,{start:now,count:1}); return true; }
   current.count++; return current.count<=MAX_REQUESTS_PER_WINDOW;
 }
-module.exports.config = { maxDuration: 75 };
+module.exports.config = { maxDuration: 100 };
 module.exports = async function workoutCoach(req,res) {
   if(req.method!=="POST") { res.setHeader("Allow","POST"); return json(res,405,{error:"รองรับเฉพาะการส่งข้อความแบบ POST"}); }
   const origin=req.headers.origin, host=req.headers.host;
@@ -231,7 +231,7 @@ module.exports = async function workoutCoach(req,res) {
   const requestId=randomUUID();
   let quotaReservation=null;
   try {
-    const quotaResponse=await fetch(supabaseUrl+"/rest/v1/rpc/consume_gemini_quota",{
+    const quotaResponse=await withTimeout(supabaseUrl+"/rest/v1/rpc/consume_gemini_quota",{
       method:"POST",headers:{apikey:publishableKey,Authorization:"Bearer "+token,"Content-Type":"application/json"},
       body:JSON.stringify({p_request_id:requestId})
     });
