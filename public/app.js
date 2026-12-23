@@ -730,23 +730,34 @@
   }
   $('#sync-account-button')?.addEventListener('click',syncAccountData);
   async function initializeStorage() {
+    const retryButton=$('#retry-cloud-load');
+    if(retryButton){retryButton.disabled=true;retryButton.textContent='กำลังลองโหลด…';}
     try {
-      await window.LHPAuth.ready;
-      if (!window.LHPAuth.getUser()) await window.LHPAuth.waitForUser();
-      const loaded = await window.LHPAuth.loadData(KEY);
-      data = normalizeData(loaded.data);
-      lastSavedData = cloneData(data);
+      const authState=await Promise.race([window.LHPAuth.ready,new Promise((_,reject)=>setTimeout(()=>reject(new Error('ระบบสมาชิกยังเริ่มไม่เสร็จ กรุณาลองใหม่')),18000))]);
+      if(authState?.error)throw authState.error;
+      const user=window.LHPAuth.getUser();
+      if(!user?.id) {
+        $('#status').textContent='กรุณาเข้าสู่ระบบ';
+        return;
+      }
+      const loaded=await Promise.race([window.LHPAuth.loadData(KEY),new Promise((_,reject)=>setTimeout(()=>reject(new Error('โหลดข้อมูลบัญชีเกินเวลาที่กำหนด กรุณากดลองโหลดอีกครั้ง')),35000))]);
+      data=normalizeData(loaded.data);
+      lastSavedData=cloneData(data);
       applySitePreferences();
-      notice = loaded.migrated ? 'นำเข้าข้อมูลเดิมเข้าบัญชีนี้แล้ว (สำเนาต้นฉบับยังอยู่ในอุปกรณ์)' : '';
+      notice=loaded.migrated?'กู้คืนข้อมูลสำรองของบัญชีนี้แล้ว':'';
       render();
-    } catch (error) {
-      console.error('เปิดระบบจัดเก็บข้อมูลบนคลาวด์ไม่สำเร็จ', error);
-      notice = 'โหลดข้อมูลบัญชีไม่สำเร็จ จึงระงับการแก้ไขชั่วคราวเพื่อป้องกันการเขียนทับข้อมูลเดิม';
-      $('#nav').innerHTML = '';
-      $('#status').textContent = 'ยังไม่ได้ซิงก์ข้อมูล';
-      $('#notice').textContent = notice;
-      $('#view').innerHTML = '<section class="panel"><h2>ไม่สามารถโหลดข้อมูลบัญชีได้</h2><p class="muted">ระบบจะไม่เปิดหน้าแก้ไขข้อมูลจนกว่าจะโหลดข้อมูลจากฐานข้อมูลสำเร็จ เพื่อป้องกันการเขียนทับข้อมูลเดิม</p><button type="button" class="primary-button" id="retry-cloud-load">ลองโหลดอีกครั้ง</button></section>';
+      $('#status').textContent='โหลดข้อมูลแล้ว';
+    } catch(error) {
+      console.error('เปิดระบบจัดเก็บข้อมูลบนคลาวด์ไม่สำเร็จ',error);
+      notice='โหลดข้อมูลบัญชีไม่สำเร็จ: '+String(error?.message||'ไม่ทราบสาเหตุ');
+      $('#nav').innerHTML='';
+      $('#status').textContent='โหลดข้อมูลไม่สำเร็จ';
+      $('#notice').textContent=notice;
+      $('#view').innerHTML='<section class="panel"><h2>ยังโหลดข้อมูลบัญชีไม่ได้</h2><p class="muted">'+esc(notice)+'</p><p class="muted">ข้อมูลเดิมยังไม่ถูกลบ และระบบจะไม่บันทึกข้อมูลว่างทับฐานข้อมูล</p><button type="button" class="primary-button" id="retry-cloud-load">ลองโหลดอีกครั้ง</button></section>';
       $('#retry-cloud-load')?.addEventListener('click',initializeStorage);
+    } finally {
+      const retry=$('#retry-cloud-load');
+      if(retry){retry.disabled=false;retry.textContent='ลองโหลดอีกครั้ง';}
     }
   }
   initializeStorage();
