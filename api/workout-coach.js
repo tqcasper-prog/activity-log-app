@@ -8,6 +8,12 @@ const requestCounts = new Map();
 let exerciseCatalogCache = null;
 let exerciseCatalogCacheAt = 0;
 const EXERCISE_CATALOG_CACHE_MS = 15 * 60 * 1000;
+const withTimeout = async (url, options={}, timeoutMs=20000) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try { return await fetch(url, { ...options, signal: controller.signal }); }
+  finally { clearTimeout(timer); }
+};
 const responseSchema = {
   type: "OBJECT",
   properties: {
@@ -65,7 +71,7 @@ function allowRequest(ip) {
   if(!current || now-current.start>=WINDOW_MS) { requestCounts.set(ip,{start:now,count:1}); return true; }
   current.count++; return current.count<=MAX_REQUESTS_PER_WINDOW;
 }
-module.exports = async function workoutCoach(req,res) {
+module.exports.config = { maxDuration: 75 };\nmodule.exports = async function workoutCoach(req,res) {
   if(req.method!=="POST") { res.setHeader("Allow","POST"); return json(res,405,{error:"รองรับเฉพาะการส่งข้อความแบบ POST"}); }
   const origin=req.headers.origin, host=req.headers.host;
   if(origin&&host) { try { if(new URL(origin).host!==host) return json(res,403,{error:"คำขอมาจากเว็บไซต์ที่ไม่ได้รับอนุญาต"}); } catch { return json(res,403,{error:"ไม่สามารถตรวจสอบแหล่งที่มาของคำขอได้"}); } }
@@ -78,7 +84,7 @@ module.exports = async function workoutCoach(req,res) {
   if(!token) return json(res,401,{error:"กรุณาเข้าสู่ระบบก่อนใช้โค้ชออกกำลังกาย"});
   let authenticatedUser;
   try {
-    const authResponse=await fetch(supabaseUrl+"/auth/v1/user",{headers:{apikey:publishableKey,Authorization:"Bearer "+token}});
+    const authResponse=await withTimeout(supabaseUrl+"/auth/v1/user",{headers:{apikey:publishableKey,Authorization:"Bearer "+token}},8000);
     if(!authResponse.ok) return json(res,401,{error:"เซสชันหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่"});
     authenticatedUser=await authResponse.json();
     if(!authenticatedUser?.id) return json(res,401,{error:"ไม่สามารถยืนยันบัญชีผู้ใช้ได้"});
@@ -239,7 +245,7 @@ module.exports = async function workoutCoach(req,res) {
       "คำขอนี้ไม่สามารถใช้โควต้าได้ กรุณาลองใหม่";
     return json(res,reason==="quota_exceeded"||reason==="quota_disabled"?429:403,{error:text,quota:quotaReservation});
   }
-  const refundQuota=async()=>{try{await fetch(supabaseUrl+"/rest/v1/rpc/refund_gemini_quota",{method:"POST",headers:{apikey:publishableKey,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({p_request_id:requestId})});}catch{}};
+  const refundQuota=async()=>{try{await withTimeout(supabaseUrl+"/rest/v1/rpc/refund_gemini_quota",{method:"POST",headers:{apikey:publishableKey,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({p_request_id:requestId})},5000);}catch{}};
   const includeExerciseEvidence=topics.some(topic=>topic!=="nutrition");
   const includeNutritionEvidence=topics.includes("nutrition")||topics.includes("exercise_plan");
   const relevantPrinciples=evidenceLibrary.principles.filter(principle=>principle.domain==="nutrition"?includeNutritionEvidence:includeExerciseEvidence);
@@ -276,12 +282,12 @@ module.exports = async function workoutCoach(req,res) {
     const requestBody=JSON.stringify({systemInstruction:{parts:[{text:systemInstruction}]},contents:[{role:"user",parts:[{text:JSON.stringify(userContext)}]}],
       generationConfig:{responseMimeType:"application/json",responseSchema,temperature:0.2,maxOutputTokens:3000,thinkingConfig:{thinkingLevel:"LOW"}}});
     let upstream,result,attemptedModel=model;
-    for(let attempt=0;attempt<3;attempt++){
-      upstream=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
+    for(let attempt=0;attempt<2;attempt++){
+      upstream=await withTimeout("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
         method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},body:requestBody
-      });
+      },20000);
       result=await upstream.json().catch(()=>({}));
-      if(upstream.ok||upstream.status!==503||attempt===2) break;
+      if(upstream.ok||upstream.status!==503||attempt===1) break;
       const retryDelay=900*(2**attempt)+Math.floor(Math.random()*350);
       await new Promise(resolve=>setTimeout(resolve,retryDelay));
     }
@@ -293,7 +299,7 @@ module.exports = async function workoutCoach(req,res) {
       const fallbackBody=JSON.stringify({systemInstruction:{parts:[{text:systemInstruction}]},contents:[{role:"user",parts:[{text:JSON.stringify(userContext)}]}],
         generationConfig:{responseMimeType:"application/json",responseSchema,temperature:0.2,maxOutputTokens:3000}});
       try{
-        upstream=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(fallbackModel)+":generateContent",{
+        upstream=await withTimeout("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(fallbackModel)+":generateContent",{
           method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},body:fallbackBody
         });
         result=await upstream.json().catch(()=>({}));
@@ -391,7 +397,7 @@ module.exports = async function workoutCoach(req,res) {
     const nutritionAdvice=Array.isArray(parsed.nutritionAdvice)?parsed.nutritionAdvice.slice(0,5).map(item=>cleanText(item,240)).filter(Boolean):[];
     const foodSuggestions=Array.isArray(parsed.foodSuggestions)?parsed.foodSuggestions.slice(0,5).map(item=>cleanText(item,220)).filter(Boolean):[];
     const usage=result?.usageMetadata||{};
-    try { await fetch(supabaseUrl+"/rest/v1/rpc/complete_gemini_quota",{method:"POST",headers:{apikey:publishableKey,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({p_request_id:requestId})}); } catch(error) { console.warn("Gemini quota completion could not be recorded",error?.message||"unknown"); }
+    try { await withTimeout(supabaseUrl+"/rest/v1/rpc/complete_gemini_quota",{method:"POST",headers:{apikey:publishableKey,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({p_request_id:requestId})},5000); } catch(error) { console.warn("Gemini quota completion could not be recorded",error?.message||"unknown"); }
     return json(res,200,{reply:cleanText(parsed.reply,1800)||"ได้รับข้อมูลแล้ว แต่ยังไม่มีคำแนะนำเพิ่มเติม",imageQuery:cleanText(parsed.imageQuery,100),hasPlan,topics,topicLabels,nutritionAdvice,foodSuggestions,evidence:responseEvidence,evidenceLibraryVersion:evidenceLibrary.version,plan:safePlan,quota:quotaReservation,usage:{promptTokens:Number(usage.promptTokenCount)||0,candidateTokens:Number(usage.candidatesTokenCount)||0,totalTokens:Number(usage.totalTokenCount)||0}});
-  } catch { await refundQuota(); return json(res,502,{error:"เชื่อมต่อ Gemini ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่"}); }
+  } catch(error) { await refundQuota(); const timedOut=error?.name==="AbortError"; return json(res,timedOut?504:502,{error:timedOut?"Gemini ใช้เวลาตอบกลับนานเกินกำหนด ระบบคืนโควต้าคำขอนี้แล้ว กรุณาลองใหม่อีกครั้ง":"เชื่อมต่อ Gemini ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่"}); }
 };
