@@ -744,7 +744,7 @@
       data=normalizeData(loaded.data);
       lastSavedData=cloneData(data);
       applySitePreferences();
-      notice=loaded.migrated?'กู้คืนข้อมูลสำรองของบัญชีนี้แล้ว':'';
+      notice=loaded.migrated?'กู้คืนข้อมูลสำรองของบัญชีนี้แล้ว':loaded.empty?'บัญชีนี้ยังไม่มีข้อมูลบนคลาวด์ หากเคยบันทึกข้อมูลไว้ในบัญชีอื่น กรุณาออกจากระบบแล้วเข้าสู่บัญชีเดิม ข้อมูลของบัญชีเดิมยังไม่ถูกลบ':'';
       render();
       $('#status').textContent='โหลดข้อมูลแล้ว';
     } catch(error) {
