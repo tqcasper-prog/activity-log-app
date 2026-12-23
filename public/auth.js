@@ -70,6 +70,8 @@
     }
     const shell=$('.app-shell'); if(shell) shell.style.display='none';
     styleAndGate();
+    // Release app startup waiters when there is no active session.
+    resolveUser(null);
   }
   async function recordLoginEvent(eventType) {
     if (!currentUser) return;
