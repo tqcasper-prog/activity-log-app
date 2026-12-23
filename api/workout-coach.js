@@ -97,9 +97,9 @@ module.exports = async function workoutCoach(req,res) {
   if(!token) return json(res,401,{error:"กรุณาเข้าสู่ระบบก่อนใช้โค้ชออกกำลังกาย"});
   let authenticatedUser;
   try {
-    const authResponse=await withTimeout(supabaseUrl+"/auth/v1/user",{headers:{apikey:publishableKey,Authorization:"Bearer "+token}},8000);
+    const authResponse=await withJsonTimeout(supabaseUrl+"/auth/v1/user",{headers:{apikey:publishableKey,Authorization:"Bearer "+token}},8000);
     if(!authResponse.ok) return json(res,401,{error:"เซสชันหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่"});
-    authenticatedUser=await authResponse.json();
+    authenticatedUser=authResponse.data;
     if(!authenticatedUser?.id) return json(res,401,{error:"ไม่สามารถยืนยันบัญชีผู้ใช้ได้"});
   } catch { return json(res,503,{error:"ตรวจสอบบัญชีผู้ใช้ไม่สำเร็จ กรุณาลองใหม่"}); }
   const apiKey=process.env.GEMINI_API_KEY;
@@ -243,12 +243,12 @@ module.exports = async function workoutCoach(req,res) {
   const requestId=randomUUID();
   let quotaReservation=null;
   try {
-    const quotaResponse=await withTimeout(supabaseUrl+"/rest/v1/rpc/consume_gemini_quota",{
+    const quotaResponse=await withJsonTimeout(supabaseUrl+"/rest/v1/rpc/consume_gemini_quota",{
       method:"POST",headers:{apikey:publishableKey,Authorization:"Bearer "+token,"Content-Type":"application/json"},
       body:JSON.stringify({p_request_id:requestId})
-    });
+    },10000);
     if(!quotaResponse.ok) return json(res,502,{error:"ตรวจสอบโควต้าบัญชีไม่สำเร็จ กรุณาลองใหม่"});
-    quotaReservation=await quotaResponse.json();
+    quotaReservation=quotaResponse.data;
   } catch { return json(res,503,{error:"เชื่อมต่อระบบโควต้าสมาชิกไม่สำเร็จ"}); }
   if(!quotaReservation?.allowed) {
     const reason=quotaReservation?.reason;
@@ -298,7 +298,7 @@ module.exports = async function workoutCoach(req,res) {
     for(let attempt=0;attempt<2;attempt++){
       upstream=await withJsonTimeout("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
         method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},body:requestBody
-      },35000);
+      },30000);
       result=upstream.data;
       if(upstream.ok||upstream.status!==503||attempt===1) break;
       const retryDelay=900*(2**attempt)+Math.floor(Math.random()*350);
@@ -314,7 +314,7 @@ module.exports = async function workoutCoach(req,res) {
       try{
         upstream=await withJsonTimeout("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(fallbackModel)+":generateContent",{
           method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},body:fallbackBody
-        },35000);
+        },30000);
         result=upstream.data;
       }catch(fallbackError){
         result={error:{message:"Gemini fallback request failed"}};
