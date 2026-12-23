@@ -71,7 +71,8 @@ function allowRequest(ip) {
   if(!current || now-current.start>=WINDOW_MS) { requestCounts.set(ip,{start:now,count:1}); return true; }
   current.count++; return current.count<=MAX_REQUESTS_PER_WINDOW;
 }
-module.exports.config = { maxDuration: 75 };\nmodule.exports = async function workoutCoach(req,res) {
+module.exports.config = { maxDuration: 75 };
+module.exports = async function workoutCoach(req,res) {
   if(req.method!=="POST") { res.setHeader("Allow","POST"); return json(res,405,{error:"รองรับเฉพาะการส่งข้อความแบบ POST"}); }
   const origin=req.headers.origin, host=req.headers.host;
   if(origin&&host) { try { if(new URL(origin).host!==host) return json(res,403,{error:"คำขอมาจากเว็บไซต์ที่ไม่ได้รับอนุญาต"}); } catch { return json(res,403,{error:"ไม่สามารถตรวจสอบแหล่งที่มาของคำขอได้"}); } }
