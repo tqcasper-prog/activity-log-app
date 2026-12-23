@@ -695,6 +695,35 @@
   $('#view').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){page=b.dataset.go;render()}});
   $('#global-date').addEventListener('change',e=>{selectedDate=e.target.value;render()});
   $('#global-date').value=selectedDate;
+  async function syncAccountData() {
+    const button=$('#sync-account-button');
+    if(!button||button.disabled)return;
+    const originalLabel='ซิงค์ข้อมูลบัญชี';
+    button.disabled=true;
+    button.textContent='กำลังซิงค์…';
+    $('#status').textContent='กำลังซิงค์ข้อมูล…';
+    try {
+      const saved=await saveQueue;
+      if(saved===false)throw new Error('มีรายการที่บันทึกไม่สำเร็จ กรุณาตรวจสอบข้อความแจ้งเตือนก่อนซิงค์ใหม่');
+      const loaded=await window.LHPAuth.loadData(KEY);
+      data=normalizeData(loaded.data);
+      lastSavedData=cloneData(data);
+      applySitePreferences();
+      notice=loaded.migrated?'นำเข้าข้อมูลเดิมเข้าบัญชีนี้แล้ว':'ซิงค์ข้อมูลล่าสุดจากบัญชีสำเร็จ';
+      render();
+      $('#status').textContent='ซิงค์แล้ว';
+    } catch(error) {
+      notice='ซิงค์ข้อมูลไม่สำเร็จ: '+String(error?.message||'ไม่ทราบสาเหตุ');
+      $('#notice').textContent=notice;
+      $('#status').textContent='ซิงค์ไม่สำเร็จ';
+      console.error('ซิงค์ข้อมูลบัญชีไม่สำเร็จ',error);
+      alert(notice);
+    } finally {
+      button.disabled=false;
+      button.textContent=originalLabel;
+    }
+  }
+  $('#sync-account-button')?.addEventListener('click',syncAccountData);
   async function initializeStorage() {
     try {
       await window.LHPAuth.ready;
