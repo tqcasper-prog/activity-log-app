@@ -277,8 +277,16 @@
       } catch(storageError) {
         throw new Error('เบราว์เซอร์ไม่อนุญาตให้จดจำการเข้าสู่ระบบ กรุณาเปิดใช้งานการจัดเก็บข้อมูลเว็บไซต์และอย่าใช้โหมดไม่ระบุตัวตน');
       }
+      // An expired/invalid email link can leave an error fragment in the URL.
+      // Do not let Supabase treat that error fragment as a new auth callback:
+      // keep any already-persisted valid session so the user's existing data can load.
+      const callbackHashParams=new URLSearchParams(location.hash.slice(1));
+      const callbackQueryParams=new URLSearchParams(location.search);
+      const callbackError=callbackHashParams.get('error_description')||callbackHashParams.get('error')||callbackQueryParams.get('error_description')||callbackQueryParams.get('error');
+      const callbackErrorCode=callbackHashParams.get('error_code')||callbackQueryParams.get('error_code');
+      if(callbackError||callbackErrorCode) history.replaceState(null,'',location.pathname+location.search.replace(/([?&])(?:error|error_description|error_code|sb)=[^&]*/g,'$1').replace(/[?&]$/,''));
       client=window.supabase.createClient(config.url,config.publishableKey,{auth:{
-        persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,
+        persistSession:true,autoRefreshToken:true,detectSessionInUrl:!callbackError&&!callbackErrorCode,
         storage:authStorage,storageKey:authStorageKey
       }});
       // Subscribe before getSession(): Supabase may emit PASSWORD_RECOVERY while
@@ -293,13 +301,13 @@
       bindAuthForm();
       const {data,error}=await withTimeout(client.auth.getSession(),10000,'การตรวจสอบเซสชัน');
       if(error)throw error;
-      const hashParams=new URLSearchParams(location.hash.slice(1));
-      const queryParams=new URLSearchParams(location.search);
-      const recoveryFlow=hashParams.get('type')==='recovery'||queryParams.get('type')==='recovery'||passwordRecoveryPending;
-      const authError=hashParams.get('error_description')||hashParams.get('error')||queryParams.get('error_description')||queryParams.get('error');
+      const recoveryFlow=callbackHashParams.get('type')==='recovery'||callbackQueryParams.get('type')==='recovery'||passwordRecoveryPending;
       if(recoveryFlow) showRecoveryForm();
       else if(data.session)await setUser(data.session.user);
-      else {setUser(null); if(authError) message('ลิงก์ยืนยันไม่สำเร็จหรือหมดอายุ กรุณาขอลิงก์ยืนยันฉบับใหม่');}
+      else {
+        await setUser(null);
+        if(callbackError||callbackErrorCode) message('ลิงก์อีเมลหมดอายุหรือไม่ถูกต้อง แต่ข้อมูลบัญชีเดิมยังอยู่ กรุณาเข้าสู่ระบบด้วยรหัสผ่าน หรือขอลิงก์ใหม่');
+      }
       resolveReady({client,user:currentUser,profile});
     } catch(error) {
       styleAndGate(); message(error.message||'เริ่มระบบสมาชิกไม่สำเร็จ');
