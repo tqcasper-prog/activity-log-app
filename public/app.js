@@ -415,7 +415,12 @@
     try {
       const {data:sessionData}=await window.LHPAuth.getClient().auth.getSession();
       if(!sessionData?.session?.access_token) throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
-      const response=await fetch('/api/workout-coach',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+sessionData.session.access_token},body:JSON.stringify(payload)});
+      const requestController=new AbortController();
+      const requestTimer=setTimeout(()=>requestController.abort(),80000);
+      let response;
+      try { response=await fetch('/api/workout-coach',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+sessionData.session.access_token},body:JSON.stringify(payload),signal:requestController.signal}); }
+      catch(error) { if(error?.name==='AbortError') throw new Error('ระบบใช้เวลาคิดนานเกินกำหนด กรุณาลองส่งอีกครั้ง'); throw error; }
+      finally { clearTimeout(requestTimer); }
       const body=await response.json().catch(()=>({}));
       if(!response.ok) throw new Error(body.error||'เชื่อมต่อผู้ช่วยไม่สำเร็จ');
       if(body.hasPlan&&(!body.plan||!Array.isArray(body.plan.items)||(!body.plan.restDay&&!body.plan.items.length))) throw new Error('AI ส่งแผนมาไม่ครบ จึงยังสร้างตารางไม่ได้ กรุณาลองขอแผนอีกครั้ง');
