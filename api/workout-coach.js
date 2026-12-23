@@ -14,6 +14,19 @@ const withTimeout = async (url, options={}, timeoutMs=20000) => {
   try { return await fetch(url, { ...options, signal: controller.signal }); }
   finally { clearTimeout(timer); }
 };
+// Keep the deadline active until the entire response body has been received.
+// fetch() alone resolves when headers arrive; response.json() can otherwise hang.
+const withJsonTimeout = async (url, options={}, timeoutMs=35000) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const raw = await response.text();
+    let data = {};
+    try { data = raw ? JSON.parse(raw) : {}; } catch { data = {}; }
+    return { ok: response.ok, status: response.status, data, json: async () => data };
+  } finally { clearTimeout(timer); }
+};
 const responseSchema = {
   type: "OBJECT",
   properties: {
@@ -71,7 +84,6 @@ function allowRequest(ip) {
   if(!current || now-current.start>=WINDOW_MS) { requestCounts.set(ip,{start:now,count:1}); return true; }
   current.count++; return current.count<=MAX_REQUESTS_PER_WINDOW;
 }
-module.exports.config = { maxDuration: 100 };
 module.exports = async function workoutCoach(req,res) {
   if(req.method!=="POST") { res.setHeader("Allow","POST"); return json(res,405,{error:"รองรับเฉพาะการส่งข้อความแบบ POST"}); }
   const origin=req.headers.origin, host=req.headers.host;
@@ -284,10 +296,10 @@ module.exports = async function workoutCoach(req,res) {
       generationConfig:{responseMimeType:"application/json",responseSchema,temperature:0.2,maxOutputTokens:3000,thinkingConfig:{thinkingLevel:"LOW"}}});
     let upstream,result,attemptedModel=model;
     for(let attempt=0;attempt<2;attempt++){
-      upstream=await withTimeout("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
+      upstream=await withJsonTimeout("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
         method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},body:requestBody
-      },20000);
-      result=await upstream.json().catch(()=>({}));
+      },35000);
+      result=upstream.data;
       if(upstream.ok||upstream.status!==503||attempt===1) break;
       const retryDelay=900*(2**attempt)+Math.floor(Math.random()*350);
       await new Promise(resolve=>setTimeout(resolve,retryDelay));
@@ -300,10 +312,10 @@ module.exports = async function workoutCoach(req,res) {
       const fallbackBody=JSON.stringify({systemInstruction:{parts:[{text:systemInstruction}]},contents:[{role:"user",parts:[{text:JSON.stringify(userContext)}]}],
         generationConfig:{responseMimeType:"application/json",responseSchema,temperature:0.2,maxOutputTokens:3000}});
       try{
-        upstream=await withTimeout("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(fallbackModel)+":generateContent",{
+        upstream=await withJsonTimeout("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(fallbackModel)+":generateContent",{
           method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},body:fallbackBody
-        });
-        result=await upstream.json().catch(()=>({}));
+        },35000);
+        result=upstream.data;
       }catch(fallbackError){
         result={error:{message:"Gemini fallback request failed"}};
       }
@@ -402,3 +414,6 @@ module.exports = async function workoutCoach(req,res) {
     return json(res,200,{reply:cleanText(parsed.reply,1800)||"ได้รับข้อมูลแล้ว แต่ยังไม่มีคำแนะนำเพิ่มเติม",imageQuery:cleanText(parsed.imageQuery,100),hasPlan,topics,topicLabels,nutritionAdvice,foodSuggestions,evidence:responseEvidence,evidenceLibraryVersion:evidenceLibrary.version,plan:safePlan,quota:quotaReservation,usage:{promptTokens:Number(usage.promptTokenCount)||0,candidateTokens:Number(usage.candidatesTokenCount)||0,totalTokens:Number(usage.totalTokenCount)||0}});
   } catch(error) { await refundQuota(); const timedOut=error?.name==="AbortError"; return json(res,timedOut?504:502,{error:timedOut?"Gemini ใช้เวลาตอบกลับนานเกินกำหนด ระบบคืนโควต้าคำขอนี้แล้ว กรุณาลองใหม่อีกครั้ง":"เชื่อมต่อ Gemini ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่"}); }
 };
+
+// Vercel reads function config from the exported handler. Keep this after module.exports.
+module.exports.config = { maxDuration: 120 };
