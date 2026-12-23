@@ -96,7 +96,7 @@
   async function signup(email,password,displayName) {
     const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin,data:{display_name:displayName}}});
     if(error) throw error;
-    if(data.session) await setUser(data.user);
+    if(data.session) { await setUser(data.user); location.reload(); }
     else showConfirmationScreen(email,'สร้างบัญชีแล้ว กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ',true);
   }
   async function resendConfirmation(email) {
