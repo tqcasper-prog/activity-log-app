@@ -130,6 +130,9 @@
     if(error) throw error;
     await setUser(data.user);
     recordLoginEvent('sign_in').catch(error=>console.warn('บันทึกประวัติการเข้าสู่ระบบไม่สำเร็จ',error?.message||'unknown'));
+    // Reinitialize the app against the newly authenticated user. This also
+    // prevents a previously resolved userReady promise from retaining an old UID.
+    location.reload();
   }
   async function forgot(email) {
     if(!email) throw new Error('กรุณากรอกอีเมลก่อน');
@@ -320,7 +323,7 @@
   function originalStorage() { return window.LHPStorage; }
   async function loadCloudData(key) {
     await ready;
-    const user=await withTimeout(userReady,15000,'การรอข้อมูลบัญชีผู้ใช้');
+    const user=currentUser||await withTimeout(userReady,15000,'การรอข้อมูลบัญชีผู้ใช้');
     if(!user?.id)throw new Error('ไม่พบเซสชันผู้ใช้ กรุณาเข้าสู่ระบบใหม่');
     const {data,error}=await withTimeout(client.from('user_app_data').select('data,schema_version').eq('user_id',user.id).maybeSingle(),15000,'การโหลดข้อมูลบัญชี');
     if(error)throw error;
@@ -359,7 +362,7 @@
   }
   async function saveCloudData(snapshot) {
     await ready;
-    const user=await userReady;
+    const user=currentUser||await withTimeout(userReady,15000,'การรอข้อมูลบัญชีผู้ใช้');
     if(!user?.id)throw new Error('ไม่พบผู้ใช้ที่เข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่');
     const {data:saved,error}=await withTimeout(client.from('user_app_data')
       .upsert({user_id:user.id,data:snapshot,schema_version:2,updated_at:new Date().toISOString()},{onConflict:'user_id'})
