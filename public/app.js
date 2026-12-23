@@ -708,9 +708,9 @@
     button.textContent='กำลังซิงค์…';
     $('#status').textContent='กำลังซิงค์ข้อมูล…';
     try {
-      const saved=await saveQueue;
+      const saved=await Promise.race([saveQueue,new Promise((_,reject)=>setTimeout(()=>reject(new Error('การรอบันทึกข้อมูลนานเกินกำหนด กรุณาลองใหม่อีกครั้ง')),18000))]);
       if(saved===false)throw new Error('มีรายการที่บันทึกไม่สำเร็จ กรุณาตรวจสอบข้อความแจ้งเตือนก่อนซิงค์ใหม่');
-      const loaded=await window.LHPAuth.loadData(KEY);
+      const loaded=await Promise.race([window.LHPAuth.loadData(KEY),new Promise((_,reject)=>setTimeout(()=>reject(new Error('การซิงค์ข้อมูลใช้เวลานานเกินกำหนด กรุณาลองใหม่อีกครั้ง')),18000))]);
       data=normalizeData(loaded.data);
       lastSavedData=cloneData(data);
       applySitePreferences();
