@@ -320,10 +320,22 @@
   function originalStorage() { return window.LHPStorage; }
   async function loadCloudData(key) {
     await ready;
-    const user=await userReady;
+    const user=await withTimeout(userReady,15000,'การรอข้อมูลบัญชีผู้ใช้');
+    if(!user?.id)throw new Error('ไม่พบเซสชันผู้ใช้ กรุณาเข้าสู่ระบบใหม่');
     const {data,error}=await withTimeout(client.from('user_app_data').select('data,schema_version').eq('user_id',user.id).maybeSingle(),15000,'การโหลดข้อมูลบัญชี');
     if(error)throw error;
     if(data?.data)return {data:data.data,source:'supabase',migrated:false};
+    // Recover only a browser backup explicitly scoped to this same user ID.
+    // Never borrow another account's data or overwrite an existing cloud record.
+    let userBackup=null;
+    try { userBackup=JSON.parse(localStorage.getItem('lhp_backup_user_'+user.id)||'null'); } catch {}
+    if(userBackup?.version===2) {
+      if(confirm('พบข้อมูลสำรองของบัญชีนี้ในอุปกรณ์ ต้องการกู้คืนข้อมูลสำรองขึ้นคลาวด์หรือไม่?')) {
+        const {error:restoreError}=await withTimeout(client.from('user_app_data').upsert({user_id:user.id,data:userBackup,schema_version:2,updated_at:new Date().toISOString()},{onConflict:'user_id'}),15000,'การกู้คืนข้อมูลสำรอง');
+        if(restoreError)throw restoreError;
+        return {data:userBackup,source:'local-backup',migrated:true};
+      }
+    }
     let local=null;
     try { local=await originalStorage().load(key); } catch {}
     let initial=local?.data||null;
